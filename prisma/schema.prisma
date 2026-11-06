@@ -1,0 +1,123 @@
+// SQLite is fast and zero-maintenance for a single-server deployment (100k+ visits/month is easy).
+// To move to PostgreSQL later: change provider to "postgresql" and DATABASE_URL.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         String    @default("EDITOR") // ADMIN | EDITOR
+  active       Boolean   @default(true)
+  tokenVersion Int       @default(0) // bump to revoke all sessions
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Car {
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  brand         String
+  model         String
+  variant       String?
+  year          Int
+  price         Int // in INR
+  kmDriven      Int
+  fuel          String // Petrol | Diesel | CNG | Electric | Hybrid
+  transmission  String // Manual | Automatic
+  bodyType      String? // SUV | Sedan | Hatchback | MUV | Luxury | Coupe
+  owners        Int        @default(1)
+  color         String?
+  regState      String? // e.g. MH-31
+  insurance     String?
+  description   String?
+  features      String? // comma or newline separated
+  status        String     @default("AVAILABLE") // AVAILABLE | BOOKED | SOLD | HIDDEN
+  featured      Boolean    @default(false)
+  soldAt        DateTime?
+  views         Int        @default(0)
+  images        CarImage[]
+  enquiries     Enquiry[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([status, featured])
+  @@index([brand])
+  @@index([price])
+  @@index([createdAt])
+}
+
+model CarImage {
+  id        String   @id @default(cuid())
+  carId     String
+  car       Car      @relation(fields: [carId], references: [id], onDelete: Cascade)
+  file      String // base filename; variants: {file}-480.webp, {file}-1200.webp
+  width     Int
+  height    Int
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([carId, position])
+}
+
+model Enquiry {
+  id         String   @id @default(cuid())
+  type       String   @default("BUY") // BUY | SELL | CONTACT
+  name       String
+  phone      String
+  email      String?
+  city       String?
+  message    String?
+  carId      String?
+  car        Car?     @relation(fields: [carId], references: [id], onDelete: SetNull)
+  carLabel   String? // snapshot of car title (survives car deletion)
+  // Sell-car details
+  sellBrand  String?
+  sellModel  String?
+  sellYear   Int?
+  sellKm     Int?
+  status     String   @default("NEW") // NEW | CONTACTED | VISIT | CLOSED | LOST
+  notes      String?
+  source     String? // page path
+  ipHash     String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([type])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model ErrorLog {
+  id        String   @id @default(cuid())
+  source    String // server | client
+  message   String
+  stack     String?
+  path      String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  userEmail String?
+  action    String
+  target    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
