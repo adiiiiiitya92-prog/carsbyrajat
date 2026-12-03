@@ -36,11 +36,11 @@ export function AdminShell({ user, newLeads, children }: { user: SessionUser; ne
         <img src="/images/emblem.webp" alt="" width={60} height={32} className="h-8 w-auto" />
         <span className="leading-none">
           <span className="block font-display text-sm font-extrabold tracking-wide text-white">CARS BY RAJAT</span>
-          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.25em] text-gold-300">Admin</span>
+          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.25em] text-brand-300">Admin</span>
         </span>
       </Link>
       <div className="px-3">
-        <Link href="/admin/cars/new" className="btn-gold w-full !py-2.5">
+        <Link href="/admin/cars/new" className="btn-brand w-full !py-2.5">
           <PlusIcon size={18} /> Add new car
         </Link>
       </div>
@@ -54,9 +54,9 @@ export function AdminShell({ user, newLeads, children }: { user: SessionUser; ne
               active(n.href, n.exact) ? "bg-white/10 text-white" : "text-ink-300 hover:bg-white/5 hover:text-white"
             }`}
           >
-            <n.icon size={18} className={active(n.href, n.exact) ? "text-gold-300" : ""} />
+            <n.icon size={18} className={active(n.href, n.exact) ? "text-brand-300" : ""} />
             <span className="flex-1">{n.label}</span>
-            {!!n.badge && <span className="rounded-full bg-gold-300 px-2 py-0.5 text-xs font-bold text-ink-900">{n.badge}</span>}
+            {!!n.badge && <span className="rounded-full bg-brand-300 px-2 py-0.5 text-xs font-bold text-ink-900">{n.badge}</span>}
           </Link>
         ))}
       </nav>
@@ -65,7 +65,7 @@ export function AdminShell({ user, newLeads, children }: { user: SessionUser; ne
           <ExternalIcon size={18} /> View website
         </a>
         <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-gradient font-bold text-ink-900">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-gradient font-bold text-ink-900">
             {user.name.slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">

@@ -80,7 +80,7 @@ export default async function AdminCars({ searchParams }: { searchParams: Promis
             <div className="hidden overflow-x-auto md:block">
               <table className="table-admin w-full">
                 <thead className="border-b border-ink-100">
-                  <tr><th>Car</th><th>Price</th><th>Status</th><th className="text-right">Views</th><th className="text-right">Leads</th><th>Updated</th><th className="sr-only">Actions</th></tr>
+                  <tr><th>Car</th><th>Price</th><th>Status</th><th className="text-right">Views</th><th className="text-right">Enquiries</th><th>Updated</th><th className="sr-only">Actions</th></tr>
                 </thead>
                 <tbody className="divide-y divide-ink-100">
                   {cars.map((c) => (
@@ -106,7 +106,15 @@ export default async function AdminCars({ searchParams }: { searchParams: Promis
                       <td className="whitespace-nowrap font-semibold">{formatPrice(c.price)}</td>
                       <td><CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="status" /></td>
                       <td className="text-right">{c.views.toLocaleString("en-IN")}</td>
-                      <td className="text-right">{c._count.enquiries}</td>
+                      <td className="text-right">
+                        {c._count.enquiries > 0 ? (
+                          <Link href={`/admin/leads?car=${c.id}`} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-100 hover:ring-brand-400">
+                            {c._count.enquiries}
+                          </Link>
+                        ) : (
+                          <span className="text-ink-300">0</span>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap text-ink-500">{timeAgo(c.updatedAt)}</td>
                       <td className="text-right"><CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="menu" /></td>
                     </tr>
@@ -130,7 +138,16 @@ export default async function AdminCars({ searchParams }: { searchParams: Promis
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-snug text-ink-900">{carTitle(c)}</span>
                       <span className="mt-0.5 block text-sm font-semibold">{formatPrice(c.price)}</span>
-                      <span className="block text-xs text-ink-500">{c.views} views · {c._count.enquiries} leads</span>
+                      <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-500">
+                        <span>{c.views} views</span>
+                        {c._count.enquiries > 0 ? (
+                          <Link href={`/admin/leads?car=${c.id}`} className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-200" onClick={(e) => e.stopPropagation()}>
+                            {c._count.enquiries} enquiries
+                          </Link>
+                        ) : (
+                          <span>0 enquiries</span>
+                        )}
+                      </span>
                     </span>
                   </Link>
                   <div className="mt-3 flex items-center justify-between gap-2">

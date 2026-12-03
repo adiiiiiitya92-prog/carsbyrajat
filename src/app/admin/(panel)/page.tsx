@@ -80,10 +80,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {kpis.map((k) => (
-          <Link key={k.label} href={k.href} className="group rounded-2xl border border-ink-100 bg-white p-5 shadow-card transition hover:border-gold-300">
+          <Link key={k.label} href={k.href} className="group rounded-2xl border border-ink-100 bg-white p-5 shadow-card transition hover:border-brand-300">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">{k.label}</p>
-              <k.icon size={18} className="text-ink-300 group-hover:text-gold-500" />
+              <k.icon size={18} className="text-ink-300 group-hover:text-brand-500" />
             </div>
             <p className="mt-3 font-display text-3xl font-bold text-ink-900">{k.value}</p>
             {k.hint && <p className="mt-1 truncate text-xs text-ink-500">{k.hint}</p>}

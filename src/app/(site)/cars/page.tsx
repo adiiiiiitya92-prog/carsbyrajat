@@ -54,7 +54,7 @@ export default async function CarsPage({ searchParams }: { searchParams: SP }) {
           {/* Mobile: collapsible */}
           <details className="card group p-4 lg:hidden" open={activeCount > 0 ? undefined : undefined}>
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
-              Filters &amp; sort {activeCount > 0 && <span className="rounded-full bg-gold-300 px-2 py-0.5 text-xs">{activeCount}</span>}
+              Filters &amp; sort {activeCount > 0 && <span className="rounded-full bg-brand-300 px-2 py-0.5 text-xs">{activeCount}</span>}
               <span aria-hidden className="text-ink-400 transition group-open:rotate-180">⌄</span>
             </summary>
             <div className="mt-4"><Filters f={f} brands={brands} prefix="m" /></div>
@@ -67,9 +67,9 @@ export default async function CarsPage({ searchParams }: { searchParams: SP }) {
         <div>
           {cars.length > 0 ? (
             <>
-              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {cars.map((c, i) => (
-                  <CarCard key={c.id} car={c} priority={i < 3} />
+                  <CarCard key={c.id} car={c} priority={i < 3} whatsapp={s.whatsapp} />
                 ))}
               </div>
               {pages > 1 && (

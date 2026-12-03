@@ -1,9 +1,29 @@
-import Link from "next/link";
-import { carTitle, emi, formatKm, formatPrice, ownerLabel } from "@/lib/format";
-import { imageUrl } from "@/lib/cars";
-import { CarIcon, FuelIcon, GaugeIcon, GearIcon } from "@/components/icons";
+"use client";
 
-type CardCar = {
+import { useState, useRef, useEffect, useCallback, MouseEvent, TouchEvent } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  formatKm,
+  formatPrice,
+  ownerLabel,
+} from "@/lib/format";
+import { imageUrl } from "@/lib/cars";
+import {
+  CarIcon,
+  CheckIcon,
+  ClockIcon,
+  HeartIcon,
+  SpeakerIcon,
+  ArrowLeft,
+  ArrowRight,
+  ShieldIcon,
+} from "@/components/icons";
+import { QuoteModal } from "./QuoteModal";
+import { usePdfSelection } from "./PdfSelectionProvider";
+
+export type CardCar = {
+  id?: string;
   slug: string;
   brand: string;
   model: string;
@@ -13,68 +33,422 @@ type CardCar = {
   kmDriven: number;
   fuel: string;
   transmission: string;
+  bodyType?: string | null;
   owners: number;
   status: string;
   regState: string | null;
-  images: { file: string; width: number; height: number }[];
+  images: { file: string; width?: number; height?: number }[];
 };
 
-export function CarCard({ car, priority = false }: { car: CardCar; priority?: boolean }) {
-  const img = car.images[0];
-  const title = carTitle(car);
+export function CarCard({
+  car,
+  priority = false,
+  whatsapp = "918378070386",
+}: {
+  car: CardCar;
+  priority?: boolean;
+  whatsapp?: string;
+}) {
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [modalMode, setModalMode] = useState<"quote" | "buy" | null>(null);
+  const [timeLeft, setTimeLeft] = useState("17:12:04");
+
+  const { isSelected, toggleCar, selectionMode } = usePdfSelection();
+  const selectedForPdf = isSelected(car.slug);
+
+  // Long-press to enter selection mode
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggered = useRef(false);
+
+  const startLongPress = useCallback(() => {
+    longPressTriggered.current = false;
+    longPressTimer.current = setTimeout(() => {
+      longPressTriggered.current = true;
+      if (!selectedForPdf) toggleCar(car);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, 500);
+  }, [car, selectedForPdf, toggleCar]);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }, []);
+
+  const handleCardClick = useCallback(
+    (e: MouseEvent) => {
+      if (longPressTriggered.current) {
+        e.preventDefault();
+        longPressTriggered.current = false;
+        return;
+      }
+      if (selectionMode) {
+        e.preventDefault();
+        toggleCar(car);
+      }
+    },
+    [selectionMode, toggleCar, car],
+  );
+
+  // Touch swipe handling
+  const touchStartX = useRef<number | null>(null);
+  const touchEndX = useRef<number | null>(null);
+
+  const images = car.images && car.images.length > 0 ? car.images : [];
+  const totalImages = images.length;
+  const currentImg = images[activeImageIndex];
   const sold = car.status === "SOLD";
+  const booked = car.status === "BOOKED";
+
+  // Check saved favorite
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("cbr_favorites");
+      if (saved) {
+        const list = JSON.parse(saved);
+        if (Array.isArray(list) && list.includes(car.slug)) {
+          setIsFavorite(true);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [car.slug]);
+
+  // Countdown timer simulation to match screenshot
+  useEffect(() => {
+    // Generate an offset based on car id/price for consistent variation
+    const baseSeconds = 17 * 3600 + 12 * 60 + 4;
+    const offset = Math.abs(car.price % 3600);
+    let seconds = baseSeconds + offset;
+
+    const timer = setInterval(() => {
+      seconds = seconds > 0 ? seconds - 1 : 12 * 3600;
+      const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
+      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+      const s = String(seconds % 60).padStart(2, "0");
+      setTimeLeft(`${h}:${m}:${s}`);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [car.price]);
+
+  const toggleFavorite = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      const saved = localStorage.getItem("cbr_favorites");
+      let list: string[] = saved ? JSON.parse(saved) : [];
+      if (!Array.isArray(list)) list = [];
+      let nextFav = !isFavorite;
+      if (nextFav) {
+        list.push(car.slug);
+      } else {
+        list = list.filter((s) => s !== car.slug);
+      }
+      localStorage.setItem("cbr_favorites", JSON.stringify(list));
+      setIsFavorite(nextFav);
+    } catch {
+      setIsFavorite(!isFavorite);
+    }
+  };
+
+  const nextImage = (e?: MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (totalImages > 1) {
+      setActiveImageIndex((prev) => (prev + 1) % totalImages);
+    }
+  };
+
+  const prevImage = (e?: MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (totalImages > 1) {
+      setActiveImageIndex((prev) => (prev - 1 + totalImages) % totalImages);
+    }
+  };
+
+  const handleTouchStart = (e: TouchEvent) => {
+    touchStartX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchMove = (e: TouchEvent) => {
+    touchEndX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchEnd = () => {
+    if (!touchStartX.current || !touchEndX.current) return;
+    const distance = touchStartX.current - touchEndX.current;
+    if (distance > 40) {
+      nextImage();
+    } else if (distance < -40) {
+      prevImage();
+    }
+    touchStartX.current = null;
+    touchEndX.current = null;
+  };
+
+  // Format title like screenshot: e.g. "2017 Creta 1.6 SX (O)" or "2021 Swift ZXi Plus"
+  const formattedTitle = `${car.year} ${car.model}${car.variant ? ` ${car.variant}` : ""}`;
+  const regPlate = car.regState ? car.regState.replace(/[^A-Za-z0-9]/g, "").toUpperCase() : "MH31";
+  const locationTag = `NAGPUR ${regPlate}`;
+
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lift">
-      <div className="relative aspect-[4/3] overflow-hidden bg-ink-50">
-        {img ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imageUrl(img.file, 480)}
-            srcSet={`${imageUrl(img.file, 480)} 480w, ${imageUrl(img.file, 1200)} 1200w`}
-            sizes="(min-width:1280px) 300px, (min-width:768px) 45vw, 92vw"
-            alt={title}
-            width={img.width}
-            height={img.height}
-            loading={priority ? "eager" : "lazy"}
-            decoding="async"
-            className={`h-full w-full object-cover transition duration-500 group-hover:scale-[1.04] ${sold ? "grayscale" : ""}`}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-ink-300">
-            <CarIcon size={56} />
-          </div>
-        )}
-        {car.status !== "AVAILABLE" && (
-          <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${sold ? "bg-ink-900 text-white" : "bg-gold-300 text-ink-900"}`}>
-            {sold ? "Sold" : "Booked"}
-          </span>
-        )}
-        <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-ink-700 backdrop-blur">
-          {ownerLabel(car.owners)}
-          {car.regState ? ` · ${car.regState}` : ""}
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col p-5">
-        <h3 className="font-display text-base font-bold leading-snug text-ink-900">
-          <Link href={`/cars/${car.slug}`} className="after:absolute after:inset-0">
-            {title}
+    <>
+      <article
+        onPointerDown={startLongPress}
+        onPointerUp={cancelLongPress}
+        onPointerLeave={cancelLongPress}
+        onClick={handleCardClick}
+        className={`group relative flex h-full flex-col overflow-hidden rounded-[18px] border bg-white transition-all duration-300 hover:-translate-y-1.5 ${
+          selectionMode ? "cursor-pointer" : ""
+        } ${
+          selectedForPdf
+            ? "border-brand-500 ring-2 ring-brand-400/70 shadow-[0_14px_32px_-8px_rgba(249,138,12,0.22)]"
+            : "border-slate-200/90 shadow-[0_2px_12px_rgba(15,23,42,0.05)] hover:border-blue-300 hover:shadow-[0_16px_36px_-10px_rgba(26,86,219,0.18)]"
+        }`}
+      >
+        {/* ───────────── IMAGE & SLIDER AREA ───────────── */}
+        <div
+          className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 select-none"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <Link
+            href={`/cars/${car.slug}`}
+            aria-label={`View full profile of ${formattedTitle}`}
+            className="block h-full w-full"
+            onClick={(e) => {
+              if (selectionMode || longPressTriggered.current) e.preventDefault();
+            }}
+          >
+            {currentImg ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={imageUrl(currentImg.file, 480)}
+                alt={formattedTitle}
+                width={currentImg.width || 480}
+                height={currentImg.height || 300}
+                loading={priority ? "eager" : "lazy"}
+                decoding="async"
+                className={`h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.05] ${
+                  sold ? "grayscale" : ""
+                }`}
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center text-slate-300">
+                <CarIcon size={42} />
+              </div>
+            )}
           </Link>
-        </h3>
-        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Key specs">
-          <li className="chip"><GaugeIcon size={13} />{formatKm(car.kmDriven)}</li>
-          <li className="chip"><FuelIcon size={13} />{car.fuel}</li>
-          <li className="chip"><GearIcon size={13} />{car.transmission}</li>
-        </ul>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
-          <div>
-            <p className="font-display text-xl font-extrabold text-ink-900">{formatPrice(car.price)}</p>
-            {!sold && <p className="text-xs text-ink-500">EMI from ₹{emi(car.price).toLocaleString("en-IN")}/mo*</p>}
+
+          {/* Gradient overlay for text contrast */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 via-black/15 to-transparent"
+          />
+
+          {/* Selection checkmark (visible in selection mode) */}
+          {selectionMode && (
+            <div className="absolute left-2.5 top-2.5 z-20">
+              <span
+                className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-all duration-200 ${
+                  selectedForPdf
+                    ? "border-brand-500 bg-brand-500 text-white scale-110"
+                    : "border-white/90 bg-black/30 text-transparent backdrop-blur-sm"
+                }`}
+              >
+                <CheckIcon size={14} />
+              </span>
+            </div>
+          )}
+
+          {/* Top Left: Status / Prime badge */}
+          <div className={`absolute ${selectionMode ? "left-10" : "left-2.5"} top-2.5 flex items-center gap-1 z-10 transition-all`}>
+            {sold ? (
+              <span className="rounded-md bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-sm">
+                Sold
+              </span>
+            ) : booked ? (
+              <span className="rounded-md bg-amber-500/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-sm">
+                Booked
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-700 shadow-sm backdrop-blur-sm border border-blue-100">
+                <ShieldIcon size={11} className="text-blue-600" /> Prime
+              </span>
+            )}
           </div>
-          <span className="relative z-10 rounded-full bg-ink-900 px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-gold-400 group-hover:text-ink-900">
-            View
-          </span>
+
+          {/* Top Right: Wishlist / Heart button with spring bounce animation */}
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.8 }}
+            animate={isFavorite ? { scale: [1, 1.35, 1] } : { scale: 1 }}
+            transition={{ duration: 0.3 }}
+            onClick={toggleFavorite}
+            aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+            className="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-colors hover:bg-black/65"
+          >
+            <HeartIcon size={14} filled={isFavorite} />
+          </motion.button>
+
+          {/* Desktop image navigation arrows (appear on hover when multiple images exist) */}
+          {totalImages > 1 && (
+            <div className="pointer-events-none absolute inset-y-0 inset-x-1.5 hidden items-center justify-between opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:flex z-10">
+              <button
+                type="button"
+                onClick={prevImage}
+                aria-label="Previous photo"
+                className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition hover:bg-black/80 hover:scale-110 active:scale-90"
+              >
+                <ArrowLeft size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={nextImage}
+                aria-label="Next photo"
+                className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition hover:bg-black/80 hover:scale-110 active:scale-90"
+              >
+                <ArrowRight size={12} />
+              </button>
+            </div>
+          )}
+
+          {/* Bottom Left: Location & RTO Badge tag (NAGPUR MH49) */}
+          <div className="absolute bottom-2 left-2.5 z-10">
+            <span className="rounded-md bg-white/95 px-2 py-0.5 text-[9.5px] font-bold tracking-wider text-slate-800 shadow-sm backdrop-blur-sm">
+              {locationTag}
+            </span>
+          </div>
+
+          {/* Bottom Right: Image pagination pill / slider indicator */}
+          {totalImages > 1 && (
+            <div className="absolute bottom-2 right-2.5 z-10 flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-sm">
+              <span>
+                {activeImageIndex + 1}/{totalImages}
+              </span>
+              <div className="flex items-center gap-0.5 ml-0.5">
+                {Array.from({ length: Math.min(totalImages, 4) }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-0.5 rounded-full transition-all duration-300 ${
+                      idx === activeImageIndex % 4 ? "w-2.5 bg-white" : "w-1 bg-white/40"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
-    </article>
+
+        {/* ───────────── CARD CONTENT / DETAILS (COMPACT) ───────────── */}
+        <div className="flex flex-1 flex-col p-3 sm:p-3.5">
+          {/* Title */}
+          <h3 className="font-display text-[14px] sm:text-[15px] font-bold leading-snug text-slate-900 group-hover:text-blue-700 transition">
+            <Link
+              href={`/cars/${car.slug}`}
+              className="line-clamp-1 focus-visible:outline-none focus-visible:underline"
+              onClick={(e) => {
+                if (selectionMode || longPressTriggered.current) e.preventDefault();
+              }}
+            >
+              {formattedTitle}
+            </Link>
+          </h3>
+
+          {/* Specs Subtitle: Diesel • Manual • 116.3K km • 1st owner */}
+          <p className="mt-0.5 text-[11px] sm:text-[11.5px] font-medium text-slate-500 truncate">
+            {car.fuel} · {car.transmission} · {formatKm(car.kmDriven)} · {ownerLabel(car.owners)}
+          </p>
+
+          {/* Condition & Inspection Badges: Ext 4.5  Eng 4.5 🔊 Inspected */}
+          <div className="mt-2 flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-700 border border-emerald-100/80">
+              <span>Ext 4.5</span>
+              <span>Eng 4.5</span>
+              <SpeakerIcon size={11} className="text-emerald-600" />
+            </span>
+            <span className="text-[10px] font-semibold text-slate-400">
+              Inspected
+            </span>
+          </div>
+
+          {/* Price & Timer Row */}
+          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
+            {/* Live countdown timer with pulsing red indicator dot */}
+            <div className="flex items-center gap-1.5 text-slate-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 pulse-dot shrink-0" />
+              <ClockIcon size={12} className="text-slate-500" />
+              <span className="font-mono text-[11px] font-semibold tracking-tight text-slate-800">
+                {timeLeft}
+              </span>
+            </div>
+
+            {/* Price */}
+            <div className="text-right">
+              <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+                Starting Quote
+              </span>
+              <span className="font-display text-[14px] sm:text-[15px] font-extrabold tracking-tight text-slate-900 leading-tight">
+                {formatPrice(car.price)}
+              </span>
+            </div>
+          </div>
+
+          {/* ───────────── ACTION BUTTONS WITH TACTILE SPRING ANIMATION ───────────── */}
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5 pt-0.5">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setModalMode("quote")}
+              className="flex items-center justify-center rounded-lg bg-indigo-50/90 px-2 py-1.5 sm:py-2 text-[11.5px] font-bold text-indigo-700 border border-indigo-100 hover:bg-indigo-100 hover:border-indigo-200 transition-colors shadow-2xs"
+            >
+              Quote price
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setModalMode("buy")}
+              className="btn-shimmer flex items-center justify-center rounded-lg bg-blue-600 px-2 py-1.5 sm:py-2 text-[11.5px] font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+            >
+              Buy
+            </motion.button>
+          </div>
+
+        </div>
+      </article>
+
+      {/* Quote / Buy Modal */}
+      {modalMode && (
+        <QuoteModal
+          car={{
+            id: car.id || car.slug,
+            slug: car.slug,
+            brand: car.brand,
+            model: car.model,
+            variant: car.variant,
+            year: car.year,
+            price: car.price,
+            kmDriven: car.kmDriven,
+            fuel: car.fuel,
+            transmission: car.transmission,
+            images: car.images,
+          }}
+          mode={modalMode}
+          whatsapp={whatsapp}
+          onClose={() => setModalMode(null)}
+        />
+      )}
+    </>
   );
 }

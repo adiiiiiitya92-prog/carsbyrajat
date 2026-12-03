@@ -37,7 +37,7 @@ export function CarRowActions({
           value={status}
           disabled={pending}
           onChange={(e) => run(() => setCarStatus(id, e.target.value))}
-          className={`cursor-pointer appearance-none rounded-full py-1 pl-3 pr-7 text-xs font-semibold ring-1 ring-inset focus:outline-none focus:ring-2 focus:ring-gold-400 ${STATUS_CLS[status]}`}
+          className={`cursor-pointer appearance-none rounded-full py-1 pl-3 pr-7 text-xs font-semibold ring-1 ring-inset focus:outline-none focus:ring-2 focus:ring-brand-400 ${STATUS_CLS[status]}`}
           style={{ fontSize: 12 }}
         >
           {CAR_STATUSES.map((s) => (
@@ -57,7 +57,7 @@ export function CarRowActions({
         title={featured ? "Remove from featured" : "Feature on home page"}
         aria-label={featured ? "Remove from featured" : "Feature on home page"}
         aria-pressed={featured}
-        className={`flex h-9 w-9 items-center justify-center rounded-lg hover:bg-ink-100 ${featured ? "text-gold-500" : "text-ink-400"}`}
+        className={`flex h-9 w-9 items-center justify-center rounded-lg hover:bg-ink-100 ${featured ? "text-brand-500" : "text-ink-400"}`}
       >
         <StarIcon size={18} fill={featured ? "currentColor" : "none"} />
       </button>

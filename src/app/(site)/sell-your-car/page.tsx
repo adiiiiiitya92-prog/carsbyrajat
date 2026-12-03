@@ -33,7 +33,7 @@ export default async function SellPage() {
                 ["Instant payment", "Get paid on the spot. We handle RC transfer and NOC."],
               ].map(([t, d], i) => (
                 <li key={t} className="flex gap-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient font-display font-bold text-ink-900">{i + 1}</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-gradient font-display font-bold text-ink-900">{i + 1}</span>
                   <div>
                     <h3 className="font-display font-semibold text-ink-900">{t}</h3>
                     <p className="mt-1 text-sm text-ink-600">{d}</p>

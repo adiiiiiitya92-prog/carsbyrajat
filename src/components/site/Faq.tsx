@@ -32,7 +32,7 @@ export function Faq() {
         <details key={f.q} className="group p-5 sm:p-6 [&_summary::-webkit-details-marker]:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-base font-semibold text-ink-900">
             {f.q}
-            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink-50 text-lg text-ink-600 transition group-open:rotate-45 group-open:bg-gold-200">
+            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink-50 text-lg text-ink-600 transition group-open:rotate-45 group-open:bg-brand-200">
               +
             </span>
           </summary>

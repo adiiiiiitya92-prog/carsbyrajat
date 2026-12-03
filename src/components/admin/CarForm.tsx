@@ -155,7 +155,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
             onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
-            className={`mt-4 grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 lg:grid-cols-4 ${dragOver ? "ring-2 ring-gold-400 ring-offset-4" : ""}`}
+            className={`mt-4 grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 lg:grid-cols-4 ${dragOver ? "ring-2 ring-brand-400 ring-offset-4" : ""}`}
           >
             {items.map((it, idx) => {
               const src = it.kind === "old" ? `/media/${it.img.file}-480.webp` : it.img.preview;
@@ -164,7 +164,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
                 <div key={key} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-ink-100 ring-1 ring-ink-100">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={src} alt={`Photo ${idx + 1}`} className="h-full w-full object-cover" />
-                  {idx === 0 && <span className="absolute left-2 top-2 rounded-full bg-gold-300 px-2 py-0.5 text-[11px] font-bold text-ink-900">Cover</span>}
+                  {idx === 0 && <span className="absolute left-2 top-2 rounded-full bg-brand-300 px-2 py-0.5 text-[11px] font-bold text-ink-900">Cover</span>}
                   {it.kind === "new" && <span className="absolute right-2 top-2 rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white">New</span>}
                   <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 bg-gradient-to-t from-ink-950/80 to-transparent p-1.5 pt-6">
                     <span className="flex gap-1">
@@ -182,7 +182,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 text-sm font-semibold text-ink-500 transition hover:border-gold-400 hover:text-ink-900"
+              className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 text-sm font-semibold text-ink-500 transition hover:border-brand-400 hover:text-ink-900"
             >
               <PlusIcon size={24} />
               {preparing ? "Preparing…" : "Add photos"}
@@ -285,7 +285,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
               <span><span className="font-semibold text-ink-900">Feature on home page</span><span className="block text-xs text-ink-500">Shows in &quot;Featured cars&quot;</span></span>
             </label>
           </div>
-          <button type="submit" disabled={busy} className="btn-gold mt-5 w-full !py-3.5">
+          <button type="submit" disabled={busy} className="btn-brand mt-5 w-full !py-3.5">
             {pending ? "Saving…" : preparing ? "Preparing photos…" : isEdit ? "Save changes" : "Publish car"}
           </button>
           <Link href="/admin/cars" className="btn-outline mt-2 w-full !py-3">Cancel</Link>

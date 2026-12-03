@@ -6,7 +6,7 @@ const out = "public/images";
 await fs.mkdir(out, { recursive: true });
 
 // Hero: responsive WebP + AVIF
-for (const w of [768, 1280, 1532]) {
+for (const w of [768, 1280, 1549]) {
   await sharp("assets/hero-source.webp").resize({ width: w }).webp({ quality: 78 }).toFile(`${out}/hero-${w}.webp`);
 }
 

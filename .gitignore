@@ -8,3 +8,7 @@ node_modules
 /backups
 next-env.d.ts
 *.tsbuildinfo
+
+/out
+/reports
+/research_notes

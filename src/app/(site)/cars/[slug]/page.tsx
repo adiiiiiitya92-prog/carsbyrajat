@@ -6,8 +6,11 @@ import { carTitle, emi, formatKm, formatPrice, ownerLabel } from "@/lib/format";
 import { getSettings, telHref, waHref, SITE_URL } from "@/lib/site";
 import { Gallery } from "@/components/site/Gallery";
 import { EnquiryForm } from "@/components/site/EnquiryForm";
-import { CarCard } from "@/components/site/CarCard";
+import { CarSectionSlider } from "@/components/site/CarSectionSlider";
 import { ViewBeacon } from "@/components/site/ViewBeacon";
+import { EmiCalculator } from "@/components/site/EmiCalculator";
+import { ShareCarPdfButton } from "@/components/site/ShareCarPdfButton";
+import { Reveal } from "@/components/motion";
 import {
   CalendarIcon, CheckIcon, FuelIcon, GaugeIcon, GearIcon, PhoneIcon, ShieldIcon, UserIcon, WhatsAppIcon, CarIcon, DocIcon, PinIcon,
 } from "@/components/icons";
@@ -52,6 +55,34 @@ export default async function CarPage({ params }: { params: Params }) {
   const pageUrl = `${SITE_URL}/cars/${car.slug}`;
   const waText = `Hi Cars By Rajat, I'm interested in the ${title} (${formatPrice(car.price)}). ${pageUrl}`;
 
+  const pdfCar = {
+    id: car.id,
+    slug: car.slug,
+    brand: car.brand,
+    model: car.model,
+    variant: car.variant,
+    year: car.year,
+    price: car.price,
+    kmDriven: car.kmDriven,
+    fuel: car.fuel,
+    transmission: car.transmission,
+    bodyType: car.bodyType,
+    owners: car.owners,
+    color: car.color,
+    regState: car.regState,
+    insurance: car.insurance,
+    description: car.description,
+    features: car.features,
+    status: car.status,
+    images: car.images.map((i) => ({ file: i.file, width: i.width, height: i.height })),
+  };
+  const pdfDealer = {
+    phone: s.phone,
+    whatsapp: s.whatsapp,
+    address: s.address,
+    pageUrl,
+  };
+
   const specs = [
     { icon: CalendarIcon, k: "Year", v: String(car.year) },
     { icon: GaugeIcon, k: "KM Driven", v: formatKm(car.kmDriven) },
@@ -90,11 +121,14 @@ export default async function CarPage({ params }: { params: Params }) {
   return (
     <>
       <div className="container-x py-6 sm:py-10">
-        <nav aria-label="Breadcrumb" className="text-sm text-ink-500">
-          <Link href="/" className="hover:text-ink-900">Home</Link> <span aria-hidden>/</span>{" "}
-          <Link href="/cars" className="hover:text-ink-900">Buy Cars</Link> <span aria-hidden>/</span>{" "}
-          <span className="text-ink-900">{car.brand} {car.model}</span>
-        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="text-sm text-ink-500">
+            <Link href="/" className="hover:text-ink-900">Home</Link> <span aria-hidden>/</span>{" "}
+            <Link href="/cars" className="hover:text-ink-900">Buy Cars</Link> <span aria-hidden>/</span>{" "}
+            <span className="text-ink-900">{car.brand} {car.model}</span>
+          </nav>
+          <ShareCarPdfButton car={pdfCar} dealer={pdfDealer} variant="compact" />
+        </div>
 
         <div className="mt-5 grid gap-8 lg:grid-cols-[1.45fr_1fr] lg:gap-12">
           <div className="min-w-0">
@@ -105,7 +139,7 @@ export default async function CarPage({ params }: { params: Params }) {
               <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {specs.map((x) => (
                   <div key={x.k} className="flex items-center gap-3 rounded-2xl border border-ink-100 p-4">
-                    <x.icon size={22} className="shrink-0 text-gold-500" />
+                    <x.icon size={22} className="shrink-0 text-brand-500" />
                     <div className="min-w-0">
                       <dt className="text-xs text-ink-500">{x.k}</dt>
                       <dd className="truncate font-semibold text-ink-900">{x.v}</dd>
@@ -139,7 +173,7 @@ export default async function CarPage({ params }: { params: Params }) {
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <div className="card p-6 sm:p-7">
               {car.status !== "AVAILABLE" && (
-                <span className={`mb-3 inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${sold ? "bg-ink-900 text-white" : "bg-gold-300 text-ink-900"}`}>
+                <span className={`mb-3 inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${sold ? "bg-ink-900 text-white" : "bg-brand-300 text-ink-900"}`}>
                   {sold ? "Sold" : "Booked"}
                 </span>
               )}
@@ -155,7 +189,7 @@ export default async function CarPage({ params }: { params: Params }) {
                 {!sold && (
                   <div className="text-right">
                     <p className="text-xs uppercase tracking-wider text-ink-500">EMI from*</p>
-                    <p className="font-display text-lg font-bold text-gold-600">₹{emi(car.price).toLocaleString("en-IN")}/mo</p>
+                    <p className="font-display text-lg font-bold text-brand-600">₹{emi(car.price).toLocaleString("en-IN")}/mo</p>
                   </div>
                 )}
               </div>
@@ -163,6 +197,7 @@ export default async function CarPage({ params }: { params: Params }) {
                 <a href={telHref(s.phone)} className="btn-dark !py-3.5"><PhoneIcon size={18} /> Call</a>
                 <a href={waHref(s.whatsapp, waText)} target="_blank" rel="noopener noreferrer" className="btn-wa !py-3.5"><WhatsAppIcon size={18} /> WhatsApp</a>
               </div>
+              <ShareCarPdfButton car={pdfCar} dealer={pdfDealer} />
             </div>
 
             {!sold ? (
@@ -175,7 +210,7 @@ export default async function CarPage({ params }: { params: Params }) {
               <div className="card mt-5 p-6 text-center">
                 <p className="font-semibold text-ink-900">This car has been sold.</p>
                 <p className="mt-1 text-sm text-ink-500">Want something similar? We&apos;ll find it for you.</p>
-                <Link href="/cars" className="btn-gold mt-4">See available cars</Link>
+                <Link href="/cars" className="btn-brand mt-4">See available cars</Link>
               </div>
             )}
             <p className="mt-4 text-xs text-ink-400">*Indicative EMI at 9.5% p.a. for 60 months with 80% funding.</p>
@@ -183,13 +218,26 @@ export default async function CarPage({ params }: { params: Params }) {
         </div>
       </div>
 
+      {!sold && (
+        <section className="container-x pb-16 sm:pb-20" aria-labelledby="emi-h">
+          <Reveal>
+            <EmiCalculator price={car.price} carTitle={title} whatsapp={s.whatsapp} />
+          </Reveal>
+        </section>
+      )}
+
       {similar.length > 0 && (
-        <section className="bg-ink-50 py-14" aria-labelledby="sim-h">
+        <section className="bg-slate-50 border-t border-slate-200/80 py-16" aria-labelledby="sim-h">
           <div className="container-x">
-            <h2 id="sim-h" className="h-section">You may also like</h2>
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {similar.map((c) => <CarCard key={c.id} car={c} />)}
-            </div>
+            <CarSectionSlider
+              eyebrow="Recommended for you"
+              title={`Because you viewed ${car.year} ${car.model}`}
+              subtitle="Similar inspected, certified cars available for quick booking in Nagpur"
+              cars={similar}
+              viewAllHref="/cars"
+              viewAllText="View all matching cars"
+              whatsapp={s.whatsapp}
+            />
           </div>
         </section>
       )}

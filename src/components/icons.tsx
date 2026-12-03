@@ -124,3 +124,29 @@ export const InboxIcon = ({ size, ...p }: P) => (
 export const GridIcon = ({ size, ...p }: P) => (
   <svg {...base(size, p)}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
 );
+export const HeartIcon = ({ size, filled = false, ...p }: P & { filled?: boolean }) => (
+  <svg
+    {...base(size, p)}
+    fill={filled ? "currentColor" : "none"}
+    stroke="currentColor"
+    className={filled ? "text-rose-500 fill-rose-500" : p.className}
+  >
+    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+  </svg>
+);
+export const SpeakerIcon = ({ size, ...p }: P) => (
+  <svg {...base(size, p)}>
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+  </svg>
+);
+export const ShareIcon = ({ size, ...p }: P) => (
+  <svg {...base(size, p)}>
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+  </svg>
+);

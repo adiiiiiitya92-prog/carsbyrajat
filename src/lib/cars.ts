@@ -88,7 +88,7 @@ export const searchCars = unstable_cache(
         orderBy: buildOrder(f.sort),
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
-        include: { images: { orderBy: { position: "asc" }, take: 1 } },
+        include: { images: { orderBy: { position: "asc" }, take: 6 } },
       }),
     ]);
     return { total, cars, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
@@ -98,17 +98,77 @@ export const searchCars = unstable_cache(
 );
 
 export const getFeaturedCars = unstable_cache(
-  async (limit = 8) => {
+  async (limit = 10) => {
     await tuneDb();
     const featured = await prisma.car.findMany({
       where: { status: { in: ["AVAILABLE", "BOOKED"] } },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
       take: limit,
-      include: { images: { orderBy: { position: "asc" }, take: 1 } },
+      include: { images: { orderBy: { position: "asc" }, take: 6 } },
     });
     return featured;
   },
   ["featured-cars"],
+  { tags: ["cars"], revalidate: 600 }
+);
+
+export const getHomepageSections = unstable_cache(
+  async () => {
+    await tuneDb();
+    const [featured, suvs, budget, sedans] = await Promise.all([
+      prisma.car.findMany({
+        where: { status: { in: ["AVAILABLE", "BOOKED"] } },
+        orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+        take: 8,
+        include: { images: { orderBy: { position: "asc" }, take: 6 } },
+      }),
+      prisma.car.findMany({
+        where: {
+          status: { in: ["AVAILABLE", "BOOKED"] },
+          bodyType: { in: ["SUV", "MUV"] },
+        },
+        orderBy: [{ createdAt: "desc" }],
+        take: 8,
+        include: { images: { orderBy: { position: "asc" }, take: 6 } },
+      }),
+      prisma.car.findMany({
+        where: {
+          status: { in: ["AVAILABLE", "BOOKED"] },
+          price: { lte: 1000000 },
+        },
+        orderBy: [{ price: "asc" }],
+        take: 8,
+        include: { images: { orderBy: { position: "asc" }, take: 6 } },
+      }),
+      prisma.car.findMany({
+        where: {
+          status: { in: ["AVAILABLE", "BOOKED"] },
+          bodyType: { in: ["Sedan", "Luxury"] },
+        },
+        orderBy: [{ createdAt: "desc" }],
+        take: 8,
+        include: { images: { orderBy: { position: "asc" }, take: 6 } },
+      }),
+    ]);
+    const week = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
+    const shuffle = <T>(arr: T[], seed: number): T[] => {
+      const a = [...arr];
+      let s = seed;
+      for (let i = a.length - 1; i > 0; i--) {
+        s = (s * 1103515245 + 12345) & 0x7fffffff;
+        const j = s % (i + 1);
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    return {
+      featured: shuffle(featured, week),
+      suvs: shuffle(suvs, week + 1),
+      budget: shuffle(budget, week + 2),
+      sedans: shuffle(sedans, week + 3),
+    };
+  },
+  ["homepage-sections"],
   { tags: ["cars"], revalidate: 600 }
 );
 
@@ -130,8 +190,8 @@ export const getSimilarCars = unstable_cache(
         OR: [{ brand }, { price: { gte: Math.round(price * 0.7), lte: Math.round(price * 1.3) } }],
       },
       orderBy: { createdAt: "desc" },
-      take: 4,
-      include: { images: { orderBy: { position: "asc" }, take: 1 } },
+      take: 6,
+      include: { images: { orderBy: { position: "asc" }, take: 6 } },
     });
   },
   ["similar-cars"],

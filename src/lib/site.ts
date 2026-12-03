@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   address: "Nagpur, Maharashtra",
   mapUrl: "https://www.google.com/maps/search/?api=1&query=Cars+By+Rajat+Nagpur",
   instagram: "https://www.instagram.com/carsbyrajat/",
-  instagramFollowers: "43K+",
+  instagramFollowers: "102K+",
   hours: "",
 };
 

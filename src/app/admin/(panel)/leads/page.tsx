@@ -25,11 +25,13 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   if (car) where.carId = car;
   if (q) where.OR = [{ name: { contains: q } }, { phone: { contains: q.replace(/\D/g, "") || q } }, { carLabel: { contains: q } }, { sellModel: { contains: q } }];
 
-  const [leads, total, counts] = await Promise.all([
+  const [leads, total, counts, carInfo] = await Promise.all([
     prisma.enquiry.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER, take: PER, include: { car: { select: { slug: true } } } }),
     prisma.enquiry.count({ where }),
     prisma.enquiry.groupBy({ by: ["status"], _count: { _all: true } }),
+    car ? prisma.car.findUnique({ where: { id: car }, select: { brand: true, model: true, variant: true, year: true } }) : null,
   ]);
+  const carLabel = carInfo ? `${carInfo.year} ${carInfo.brand} ${carInfo.model}${carInfo.variant ? ` ${carInfo.variant}` : ""}` : null;
   const countOf = (s?: string) => (s ? counts.find((c) => c.status === s)?._count._all ?? 0 : counts.reduce((a, c) => a + c._count._all, 0));
   const pages = Math.max(1, Math.ceil(total / PER));
   const href = (patch: Record<string, string | undefined>) => {
@@ -42,9 +44,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        title="Enquiries"
-        subtitle="Every enquiry from the website. Call back, update the status and keep notes."
-        action={<a href={exportHref} className="btn-outline"><DownloadIcon size={18} /> Export CSV</a>}
+        title={carLabel ? `Enquiries for ${carLabel}` : "Enquiries"}
+        subtitle={carLabel ? `${total} enquiries received for this car.` : "Every enquiry from the website. Call back, update the status and keep notes."}
+        action={
+          <span className="flex items-center gap-2">
+            {carLabel && <Link href="/admin/leads" className="btn-outline">← All enquiries</Link>}
+            <a href={exportHref} className="btn-outline"><DownloadIcon size={18} /> Export CSV</a>
+          </span>
+        }
       />
 
       <div className="mb-4 flex flex-col gap-3">
@@ -62,7 +69,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="flex gap-2">
             {[undefined, ...LEAD_TYPES].map((t) => (
-              <Link key={t ?? "all"} href={href({ type: t, page: undefined })} className={`rounded-lg px-3 py-2 text-xs font-semibold ${type === t ? "bg-gold-200 text-ink-900" : "bg-white text-ink-600 ring-1 ring-ink-200"}`}>
+              <Link key={t ?? "all"} href={href({ type: t, page: undefined })} className={`rounded-lg px-3 py-2 text-xs font-semibold ${type === t ? "bg-brand-200 text-ink-900" : "bg-white text-ink-600 ring-1 ring-ink-200"}`}>
                 {t ? (t === "BUY" ? "Buying" : t === "SELL" ? "Selling" : "Messages") : "All types"}
               </Link>
             ))}

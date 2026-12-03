@@ -14,7 +14,7 @@ const FIELDS: { key: string; label: string; hint?: string; type?: string; requir
   { key: "mapUrl", label: "Google Maps link", type: "url", hint: "Share link from Google Maps (https://…)" },
   { key: "hours", label: "Working hours", hint: "e.g. Mon–Sun: 10:00 AM – 8:00 PM. Leave empty to hide." },
   { key: "instagram", label: "Instagram URL", type: "url" },
-  { key: "instagramFollowers", label: "Instagram followers (display)", hint: "e.g. 43K+" },
+  { key: "instagramFollowers", label: "Instagram followers (display)", hint: "e.g. 102K+" },
 ];
 
 export default async function SettingsPage() {

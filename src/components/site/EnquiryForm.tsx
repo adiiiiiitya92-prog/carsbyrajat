@@ -165,7 +165,7 @@ export function EnquiryForm({
       )}
 
       <label className="flex items-start gap-3 text-sm text-ink-600">
-        <input type="checkbox" name="consent" defaultChecked required className="mt-0.5 h-4 w-4 shrink-0 accent-ink-900" aria-invalid={!!err.consent} />
+        <input type="checkbox" name="consent" required className="mt-0.5 h-4 w-4 shrink-0 accent-brand-500" aria-invalid={!!err.consent} />
         <span>I agree to be contacted by Cars By Rajat on call/WhatsApp about my enquiry.</span>
       </label>
       {err.consent && <p className="field-error">{err.consent}</p>}
@@ -178,7 +178,7 @@ export function EnquiryForm({
         )}
       </div>
 
-      <button type="submit" disabled={pending} className="btn-gold w-full !py-4 text-base">
+      <button type="submit" disabled={pending} className="btn-brand w-full !py-4 text-base">
         {pending ? "Sending…" : type === "SELL" ? "Get Best Price" : type === "CONTACT" ? "Send Message" : "Send Enquiry"}
       </button>
       <p className="text-center text-xs text-ink-400">We usually respond within 30 minutes during working hours.</p>

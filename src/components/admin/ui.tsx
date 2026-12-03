@@ -23,7 +23,7 @@ const STATUS_STYLES: Record<string, string> = {
   CLOSED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   LOST: "bg-ink-100 text-ink-600 ring-ink-200",
   BUY: "bg-ink-900 text-white ring-ink-900",
-  SELL: "bg-gold-200 text-ink-900 ring-gold-300",
+  SELL: "bg-brand-200 text-ink-900 ring-brand-300",
   CONTACT: "bg-ink-100 text-ink-700 ring-ink-200",
 };
 const LABELS: Record<string, string> = { VISIT: "Visit booked", CLOSED: "Won / Closed", BUY: "Buy", SELL: "Sell", CONTACT: "Contact" };

@@ -48,14 +48,14 @@ export default async function AboutPage() {
             { icon: SwapIcon, t: "Exchange & finance", d: "Upgrade easily with our partners." },
           ].map((x) => (
             <div key={x.t} className="card p-6">
-              <x.icon size={28} className="text-gold-500" />
+              <x.icon size={28} className="text-brand-500" />
               <h3 className="mt-4 font-display font-semibold text-ink-900">{x.t}</h3>
               <p className="mt-1 text-sm text-ink-600">{x.d}</p>
             </div>
           ))}
         </div>
         <div className="container-x mt-16 text-center">
-          <Link href="/cars" className="btn-gold !px-8 !py-4 text-base">Explore our cars</Link>
+          <Link href="/cars" className="btn-brand !px-8 !py-4 text-base">Explore our cars</Link>
         </div>
       </section>
     </>

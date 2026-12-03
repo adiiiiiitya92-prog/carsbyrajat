@@ -102,7 +102,7 @@ export function Gallery({ images, title }: { images: Img[]; title: string }) {
               onClick={() => go(k)}
               aria-label={`Show photo ${k + 1}`}
               aria-current={k === i}
-              className={`h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-20 sm:w-28 ${k === i ? "border-gold-400" : "border-transparent opacity-70 hover:opacity-100"}`}
+              className={`h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-20 sm:w-28 ${k === i ? "border-brand-400" : "border-transparent opacity-70 hover:opacity-100"}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url(img.file, 480)} alt="" loading="lazy" width={112} height={84} className="h-full w-full object-cover" />

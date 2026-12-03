@@ -31,14 +31,14 @@ export default async function ContactPage() {
             {items.map((it) => {
               const inner = (
                 <>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink-900 text-gold-300"><it.icon size={20} /></span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink-900 text-brand-300"><it.icon size={20} /></span>
                   <span className="min-w-0">
                     <span className="block text-xs uppercase tracking-wider text-ink-500">{it.label}</span>
                     <span className="block break-words font-semibold text-ink-900">{it.value}</span>
                   </span>
                 </>
               );
-              const cls = "flex items-center gap-4 rounded-2xl border border-ink-100 bg-white p-5 transition hover:border-gold-400 hover:shadow-card";
+              const cls = "flex items-center gap-4 rounded-2xl border border-ink-100 bg-white p-5 transition hover:border-brand-400 hover:shadow-card";
               return it.href ? (
                 <a key={it.label} href={it.href} className={cls} {...(it.ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a>
               ) : (

@@ -38,7 +38,7 @@ export function LeadsChart({ days }: { days: { date: Date; count: number }[] }) 
                 {d.count > 0 && (
                   <path
                     d={`M${x},${plotH} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${plotH} Z`}
-                    className="fill-gold-400 transition group-hover:fill-gold-600"
+                    className="fill-brand-400 transition group-hover:fill-brand-600"
                   />
                 )}
                 <title>{`${fmt(d.date)}: ${d.count} ${d.count === 1 ? "enquiry" : "enquiries"}`}</title>
