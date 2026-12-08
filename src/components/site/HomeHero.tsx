@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { animate, motion, useMotionValue, useSpring } from "framer-motion";
-import { ArrowRight } from "@/components/icons";
+import { ArrowRight, CheckIcon } from "@/components/icons";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -117,7 +117,7 @@ function HeroCar() {
         initial={{ opacity: 0, x: 80 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.9, delay: 0.1, ease: EASE }}
-        className="relative mx-auto aspect-[1050/360] w-[96%] sm:w-[74%]"
+        className="relative mx-auto aspect-[1050/360] w-full sm:w-[74%]"
       >
         <Image
           src="/images/hero-rolls.webp"
@@ -154,7 +154,7 @@ function HeroCar() {
 export function HomeHero() {
   return (
     <section
-      className="relative isolate flex min-h-[100svh] flex-col overflow-hidden text-ink-900"
+      className="relative isolate flex flex-col overflow-hidden text-ink-900 sm:min-h-[100svh]"
       style={{ backgroundColor: STUDIO }}
       aria-labelledby="hero-h"
     >
@@ -181,6 +181,15 @@ export function HomeHero() {
         <HeroWordmark />
         <HeroCar />
 
+        <motion.p
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.4, ease: EASE }}
+          className="mt-5 text-center text-[15px] leading-relaxed text-ink-600 sm:hidden"
+        >
+          Handpicked, inspected pre-owned cars in Nagpur with <span className="font-semibold text-ink-900">transparent prices</span>.
+        </motion.p>
+
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -200,6 +209,19 @@ export function HomeHero() {
             Sell Car <ArrowRight size={18} className="transition group-hover:translate-x-1" />
           </Link>
         </motion.div>
+
+        <motion.ul
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.7, ease: EASE }}
+          className="mt-5 flex justify-center gap-4 text-xs font-semibold text-ink-600 sm:hidden"
+        >
+          {["Inspected", "Easy finance", "RC transfer"].map((t) => (
+            <li key={t} className="inline-flex items-center gap-1">
+              <CheckIcon size={13} className="text-emerald-600" /> {t}
+            </li>
+          ))}
+        </motion.ul>
       </div>
     </section>
   );

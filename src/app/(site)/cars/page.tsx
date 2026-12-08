@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getBrands, parseFilters, searchCars } from "@/lib/cars";
+import { getBrands, getFeaturedCars, parseFilters, searchCars } from "@/lib/cars";
+import { carTitle } from "@/lib/format";
 import { getSettings, waHref } from "@/lib/site";
 import { CarCard } from "@/components/site/CarCard";
+import { CarsHeroSlider, type HeroSlide } from "@/components/site/CarsHeroSlider";
 import { Filters } from "@/components/site/Filters";
 import { WhatsAppIcon, CarIcon } from "@/components/icons";
 
@@ -24,9 +26,30 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
 export default async function CarsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const f = parseFilters(sp);
-  const [{ cars, total, pages }, brands, s] = await Promise.all([searchCars(f), getBrands(), getSettings()]);
   const page = f.page || 1;
   const activeCount = [f.q, f.brand, f.budget, f.body, f.fuel, f.transmission].filter(Boolean).length;
+  const showHero = activeCount === 0 && page === 1;
+  const [{ cars, total, pages }, brands, s, featured] = await Promise.all([
+    searchCars(f),
+    getBrands(),
+    getSettings(),
+    showHero ? getFeaturedCars(6) : Promise.resolve([]),
+  ]);
+  const slides: HeroSlide[] = featured
+    .filter((c) => c.images.length > 0)
+    .map((c) => ({
+      slug: c.slug,
+      title: carTitle(c),
+      brand: c.brand,
+      year: c.year,
+      price: c.price,
+      kmDriven: c.kmDriven,
+      fuel: c.fuel,
+      transmission: c.transmission,
+      owners: c.owners,
+      booked: c.status === "BOOKED",
+      image: { file: c.images[0].file, width: c.images[0].width, height: c.images[0].height },
+    }));
 
   const pageHref = (p: number) => {
     const q = new URLSearchParams();
@@ -37,19 +60,23 @@ export default async function CarsPage({ searchParams }: { searchParams: SP }) {
 
   return (
     <>
-      <section className="border-b border-ink-100 bg-gradient-to-b from-ink-50 to-white">
-        <div className="container-x py-10 sm:py-14">
-          <nav aria-label="Breadcrumb" className="text-sm text-ink-500">
-            <Link href="/" className="hover:text-ink-900">Home</Link> <span aria-hidden>/</span> <span className="text-ink-900">Buy Cars</span>
-          </nav>
-          <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-ink-900 sm:text-4xl">Pre-owned cars for sale</h1>
-          <p className="mt-2 text-ink-600">
-            {total} {total === 1 ? "car" : "cars"} found{activeCount ? ` · ${activeCount} filter${activeCount > 1 ? "s" : ""} applied` : ""}
-          </p>
-        </div>
-      </section>
+      {showHero && slides.length > 0 ? (
+        <CarsHeroSlider slides={slides} total={total} />
+      ) : (
+        <section className="border-b border-ink-100 bg-gradient-to-b from-ink-50 to-white">
+          <div className="container-x py-10 sm:py-14">
+            <nav aria-label="Breadcrumb" className="text-sm text-ink-500">
+              <Link href="/" className="hover:text-ink-900">Home</Link> <span aria-hidden>/</span> <span className="text-ink-900">Buy Cars</span>
+            </nav>
+            <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-ink-900 sm:text-4xl">Pre-owned cars for sale</h1>
+            <p className="mt-2 text-ink-600">
+              {total} {total === 1 ? "car" : "cars"} found{activeCount ? ` · ${activeCount} filter${activeCount > 1 ? "s" : ""} applied` : ""}
+            </p>
+          </div>
+        </section>
+      )}
 
-      <div className="container-x grid gap-8 py-10 lg:grid-cols-[280px_1fr]">
+      <div id="results" className="container-x grid scroll-mt-20 gap-8 py-10 lg:grid-cols-[280px_1fr]">
         <aside aria-label="Filters">
           {/* Mobile: collapsible */}
           <details className="card group p-4 lg:hidden" open={activeCount > 0 ? undefined : undefined}>
