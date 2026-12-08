@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback, MouseEvent, TouchEvent } from "react";
+import { useState, useRef, useEffect, useCallback, MouseEvent, TouchEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -59,8 +59,10 @@ export function CarCard({
   // Long-press to enter selection mode
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggered = useRef(false);
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
 
-  const startLongPress = useCallback(() => {
+  const startLongPress = useCallback((e: PointerEvent) => {
+    pressStart.current = { x: e.clientX, y: e.clientY };
     longPressTriggered.current = false;
     longPressTimer.current = setTimeout(() => {
       longPressTriggered.current = true;
@@ -75,6 +77,15 @@ export function CarCard({
       longPressTimer.current = null;
     }
   }, []);
+
+  // A drag/swipe is not a long-press.
+  const onPressMove = useCallback(
+    (e: PointerEvent) => {
+      const s = pressStart.current;
+      if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8) cancelLongPress();
+    },
+    [cancelLongPress],
+  );
 
   const handleCardClick = useCallback(
     (e: MouseEvent) => {
@@ -186,8 +197,10 @@ export function CarCard({
     <>
       <article
         onPointerDown={startLongPress}
+        onPointerMove={onPressMove}
         onPointerUp={cancelLongPress}
         onPointerLeave={cancelLongPress}
+        onPointerCancel={cancelLongPress}
         onClick={handleCardClick}
         className={`group relative flex h-full flex-col overflow-hidden rounded-[18px] border bg-white transition-all duration-300 hover:-translate-y-1.5 ${
           selectionMode ? "cursor-pointer" : ""

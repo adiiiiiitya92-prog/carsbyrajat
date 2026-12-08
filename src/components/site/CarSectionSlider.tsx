@@ -15,6 +15,7 @@ interface CarSectionSliderProps {
   viewAllText?: string;
   whatsapp?: string;
   priorityFirst?: boolean;
+  itemClassName?: string;
 }
 
 export function CarSectionSlider({
@@ -26,10 +27,45 @@ export function CarSectionSlider({
   viewAllText = "View all",
   whatsapp,
   priorityFirst = false,
+  itemClassName = "w-[70vw] max-w-[260px] sm:w-[250px] md:w-[265px]",
 }: CarSectionSliderProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+
+  // Mouse drag-to-scroll (touch already scrolls natively)
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || !scrollRef.current) return;
+    drag.current = { x: e.clientX, left: scrollRef.current.scrollLeft, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || !scrollRef.current) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      setDragging(true);
+    }
+    scrollRef.current.scrollLeft = d.left - dx;
+  };
+  const endDrag = () => {
+    if (!drag.current) return;
+    const moved = drag.current.moved;
+    setDragging(false);
+    // Keep `moved` until the click that follows this pointerup has been swallowed.
+    if (moved) setTimeout(() => (drag.current = null), 0);
+    else drag.current = null;
+  };
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (drag.current?.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      drag.current = null;
+    }
+  };
 
   const checkScroll = () => {
     if (!scrollRef.current) return;
@@ -119,13 +155,21 @@ export function CarSectionSlider({
       {/* ───────────── HORIZONTAL SLIDER CAROUSEL (COMPACT) ───────────── */}
       <div
         ref={scrollRef}
-        className="flex gap-3.5 sm:gap-4 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-3 pt-1 -mx-4 px-4 sm:mx-0 sm:px-0"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerLeave={endDrag}
+        onClickCapture={onClickCapture}
+        onDragStart={(e) => e.preventDefault()}
+        className={`flex gap-3.5 sm:gap-4 overflow-x-auto scrollbar-none pb-3 pt-1 -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 ${
+          dragging ? "cursor-grabbing select-none" : "snap-x snap-mandatory scroll-smooth sm:cursor-grab"
+        }`}
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {cars.map((car, idx) => (
           <div
             key={car.id || car.slug}
-            className="w-[70vw] max-w-[260px] sm:w-[250px] md:w-[265px] flex-shrink-0 snap-start"
+            className={`${itemClassName} flex-shrink-0 snap-start`}
           >
             <CarCard
               car={car}
