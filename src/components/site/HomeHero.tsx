@@ -28,7 +28,7 @@ function HeroWordmark() {
 
   useEffect(() => {
     // One intro sweep from the first letter to the last once the wordmark has risen; then it waits for the cursor.
-    const intro = animate(x, [-400, 2000], { duration: 2.6, delay: 2.6, ease: "easeInOut" });
+    const intro = animate(x, [-400, 2000], { duration: 1.8, delay: 1.2, ease: "easeInOut" });
     const section = svgRef.current?.closest("section");
     const onMove = (e: PointerEvent) => {
       const svg = svgRef.current;
@@ -59,9 +59,9 @@ function HeroWordmark() {
   return (
     <motion.div
       aria-hidden
-      initial={{ opacity: 0, y: "85%" }}
+      initial={{ opacity: 0, y: "60%" }}
       animate={{ opacity: 1, y: "0%" }}
-      transition={{ duration: 1.8, delay: 1.1, ease: EASE }}
+      transition={{ duration: 1.1, delay: 0.25, ease: EASE }}
       className="pointer-events-none select-none"
     >
       <svg ref={svgRef} viewBox="0 0 1600 260" className="block h-auto w-full overflow-visible">
@@ -114,9 +114,9 @@ function HeroCar() {
       style={{ backgroundColor: STUDIO }}
     >
       <motion.div
-        initial={{ opacity: 0, x: 120 }}
+        initial={{ opacity: 0, x: 80 }}
         animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 1.6, delay: 0.5, ease: EASE }}
+        transition={{ duration: 0.9, delay: 0.1, ease: EASE }}
         className="relative mx-auto aspect-[1050/360] w-[96%] sm:w-[74%]"
       >
         <Image
@@ -133,7 +133,7 @@ function HeroCar() {
             key={h.label}
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 1.9 + i * 0.15, ease: EASE }}
+            transition={{ duration: 0.4, delay: 0.9 + i * 0.1, ease: EASE }}
             className="group absolute hidden -translate-x-1/2 -translate-y-1/2 sm:block"
             style={{ left: `${h.x}%`, top: `${h.y}%` }}
           >
@@ -168,7 +168,7 @@ export function HomeHero() {
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1, ease: EASE }}
+          transition={{ duration: 0.5, ease: EASE }}
           className="mb-4 flex items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-[0.32em] text-ink-500 sm:mb-6 sm:text-[11px]"
         >
           <span className="inline-flex items-center gap-2.5">
@@ -184,7 +184,7 @@ export function HomeHero() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 1.4, ease: EASE }}
+          transition={{ duration: 0.6, delay: 0.5, ease: EASE }}
           className="relative z-10 mt-4 flex flex-col items-stretch justify-center gap-3 sm:mt-6 sm:flex-row sm:items-center sm:gap-4"
         >
           <Link

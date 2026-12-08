@@ -183,16 +183,28 @@ export const getCarBySlug = unstable_cache(
 
 export const getSimilarCars = unstable_cache(
   async (carId: string, brand: string, price: number) => {
-    return prisma.car.findMany({
+    const LIMIT = 8;
+    const include = { images: { orderBy: { position: "asc" as const }, take: 6 } };
+    const close = await prisma.car.findMany({
       where: {
         id: { not: carId },
         status: "AVAILABLE",
         OR: [{ brand }, { price: { gte: Math.round(price * 0.7), lte: Math.round(price * 1.3) } }],
       },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      include: { images: { orderBy: { position: "asc" }, take: 6 } },
+      take: 20,
+      include,
     });
+    // Same brand first, then nearest price.
+    close.sort((a, b) => Number(b.brand === brand) - Number(a.brand === brand) || Math.abs(a.price - price) - Math.abs(b.price - price));
+    const picked = close.slice(0, LIMIT);
+    if (picked.length >= LIMIT) return picked;
+    const more = await prisma.car.findMany({
+      where: { id: { notIn: [carId, ...picked.map((c) => c.id)] }, status: "AVAILABLE" },
+      orderBy: { createdAt: "desc" },
+      take: LIMIT - picked.length,
+      include,
+    });
+    return [...picked, ...more];
   },
   ["similar-cars"],
   { tags: ["cars"], revalidate: 600 }

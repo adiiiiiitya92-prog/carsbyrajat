@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, CarIcon, CloseIcon } from "@/components/icons";
 type Img = { file: string; width: number; height: number };
 const url = (f: string, s: 480 | 1200) => `/media/${f}-${s}.webp`;
 
-export function Gallery({ images, title }: { images: Img[]; title: string }) {
+export function Gallery({ images, title, overlay }: { images: Img[]; title: string; overlay?: React.ReactNode }) {
   const [i, setI] = useState(0);
   const [zoom, setZoom] = useState(false);
   const track = useRef<HTMLDivElement>(null);
@@ -39,17 +39,18 @@ export function Gallery({ images, title }: { images: Img[]; title: string }) {
 
   if (!n)
     return (
-      <div className="flex aspect-[4/3] items-center justify-center rounded-3xl bg-ink-50 text-ink-300">
+      <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl bg-ink-50 text-ink-300">
         <CarIcon size={72} />
+        {overlay}
       </div>
     );
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-3xl bg-ink-50">
+      <div className="relative overflow-hidden rounded-2xl bg-ink-50">
         <div
           ref={track}
-          className="flex aspect-[4/3] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex aspect-[16/10] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           onScroll={(e) => {
             const el = e.currentTarget;
             const idx = Math.round(el.scrollLeft / el.clientWidth);
@@ -68,7 +69,7 @@ export function Gallery({ images, title }: { images: Img[]; title: string }) {
               <img
                 src={url(img.file, 1200)}
                 srcSet={`${url(img.file, 480)} 480w, ${url(img.file, 1200)} 1200w`}
-                sizes="(min-width:1024px) 60vw, 100vw"
+                sizes="(min-width:1024px) 55vw, 100vw"
                 alt={`${title} — photo ${k + 1}`}
                 width={img.width}
                 height={img.height}
@@ -81,20 +82,21 @@ export function Gallery({ images, title }: { images: Img[]; title: string }) {
         </div>
         {n > 1 && (
           <>
-            <button type="button" onClick={() => go(i - 1)} aria-label="Previous photo" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink-900 shadow-card hover:bg-white">
+            <button type="button" onClick={() => go(i - 1)} aria-label="Previous photo" className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink-900 shadow-card transition hover:scale-105 hover:bg-white">
               <ArrowLeft size={18} />
             </button>
-            <button type="button" onClick={() => go(i + 1)} aria-label="Next photo" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink-900 shadow-card hover:bg-white">
+            <button type="button" onClick={() => go(i + 1)} aria-label="Next photo" className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-ink-900 shadow-card transition hover:scale-105 hover:bg-white">
               <ArrowRight size={18} />
             </button>
-            <span className="absolute bottom-3 right-3 rounded-full bg-ink-900/80 px-3 py-1 text-xs font-semibold text-white">
+            <span className={`absolute right-2.5 rounded-full bg-ink-900/75 px-2.5 py-0.5 text-[11px] font-semibold text-white ${overlay ? "top-2.5" : "bottom-2.5"}`}>
               {i + 1} / {n}
             </span>
           </>
         )}
+        {overlay}
       </div>
       {n > 1 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+        <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {images.map((img, k) => (
             <button
               key={img.file}
@@ -102,7 +104,7 @@ export function Gallery({ images, title }: { images: Img[]; title: string }) {
               onClick={() => go(k)}
               aria-label={`Show photo ${k + 1}`}
               aria-current={k === i}
-              className={`h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-20 sm:w-28 ${k === i ? "border-brand-400" : "border-transparent opacity-70 hover:opacity-100"}`}
+              className={`h-12 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-14 sm:w-20 ${k === i ? "border-brand-400" : "border-transparent opacity-70 hover:opacity-100"}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url(img.file, 480)} alt="" loading="lazy" width={112} height={84} className="h-full w-full object-cover" />

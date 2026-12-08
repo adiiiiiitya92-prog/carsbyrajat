@@ -46,6 +46,7 @@ model Car {
   views         Int        @default(0)
   images        CarImage[]
   enquiries     Enquiry[]
+  requirements  Requirement[]
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
@@ -88,6 +89,7 @@ model Enquiry {
   notes      String?
   source     String? // page path
   ipHash     String?
+  followUps  FollowUp[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -120,4 +122,44 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+model Requirement {
+  id           String    @id @default(cuid())
+  customerName String
+  phone        String?
+  brand        String
+  model        String
+  variant      String?
+  budgetMax    Int?
+  yearMin      Int?
+  fuel         String?
+  transmission String?
+  notes        String?
+  status       String    @default("OPEN") // OPEN | FULFILLED | CANCELLED
+  autoMatched  Boolean   @default(false)
+  matchedCarId String?
+  matchedCar   Car?      @relation(fields: [matchedCarId], references: [id], onDelete: SetNull)
+  fulfilledAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model FollowUp {
+  id        String    @id @default(cuid())
+  name      String
+  phone     String
+  topic     String?
+  notes     String?
+  dueAt     DateTime
+  status    String    @default("PENDING") // PENDING | DONE
+  doneAt    DateTime?
+  enquiryId String?
+  enquiry   Enquiry?  @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status, dueAt])
 }

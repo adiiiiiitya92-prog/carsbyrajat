@@ -138,20 +138,20 @@ export default async function AdminCars({ searchParams }: { searchParams: Promis
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-snug text-ink-900">{carTitle(c)}</span>
                       <span className="mt-0.5 block text-sm font-semibold">{formatPrice(c.price)}</span>
-                      <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-500">
-                        <span>{c.views} views</span>
-                        {c._count.enquiries > 0 ? (
-                          <Link href={`/admin/leads?car=${c.id}`} className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-200" onClick={(e) => e.stopPropagation()}>
-                            {c._count.enquiries} enquiries
-                          </Link>
-                        ) : (
-                          <span>0 enquiries</span>
-                        )}
-                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-500">{c.views} views</span>
                     </span>
                   </Link>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="status" />
+                    <span className="flex items-center gap-2">
+                      <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="status" />
+                      {c._count.enquiries > 0 ? (
+                        <Link href={`/admin/leads?car=${c.id}`} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 ring-1 ring-brand-200">
+                          {c._count.enquiries} enquiries
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-ink-400">0 enquiries</span>
+                      )}
+                    </span>
                     <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="menu" />
                   </div>
                 </li>

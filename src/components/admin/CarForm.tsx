@@ -4,14 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, startTransition } from "react";
 import { saveCar, type ActionResult } from "@/app/admin/actions";
-import { BODY_TYPES, CAR_STATUSES, FUELS, TRANSMISSIONS } from "@/lib/constants";
+import { BODY_TYPES, BRANDS, CAR_STATUSES, FUELS, TRANSMISSIONS } from "@/lib/constants";
 import { AlertIcon, ArrowLeft, ArrowRight, CheckIcon, CloseIcon, PlusIcon, StarIcon } from "@/components/icons";
 import { formatPrice } from "@/lib/format";
 
-const BRANDS = [
-  "Maruti Suzuki", "Hyundai", "Tata", "Mahindra", "Kia", "Toyota", "Honda", "MG", "Skoda", "Volkswagen", "Renault", "Nissan",
-  "Ford", "Jeep", "Mercedes-Benz", "BMW", "Audi", "Volvo", "Land Rover", "Jaguar", "Lexus", "Porsche", "Mini", "Citroen",
-];
 
 type ExistingImg = { id: string; file: string };
 type NewImg = { key: string; file: File; preview: string };

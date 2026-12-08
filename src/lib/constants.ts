@@ -12,3 +12,7 @@ export const BUDGETS = [
   { value: "4000000-0", label: "Above ₹40 Lakh" },
 ] as const;
 export const PAGE_SIZE = 12;
+export const BRANDS = [
+  "Maruti Suzuki", "Hyundai", "Tata", "Mahindra", "Kia", "Toyota", "Honda", "MG", "Skoda", "Volkswagen", "Renault", "Nissan",
+  "Ford", "Jeep", "Mercedes-Benz", "BMW", "Audi", "Volvo", "Land Rover", "Jaguar", "Lexus", "Porsche", "Mini", "Citroen",
+];

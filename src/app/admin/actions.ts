@@ -13,6 +13,7 @@ import { carTitle, slugify } from "@/lib/format";
 import { deleteImageFiles, processUpload } from "@/lib/images";
 import { LEAD_STATUSES, CAR_STATUSES } from "@/lib/constants";
 import { SETTING_KEYS } from "@/lib/site";
+import { matchCarForRequirement, matchRequirementsForCar } from "@/lib/requirements";
 
 export type ActionResult = { ok?: boolean; error?: string; fieldErrors?: Record<string, string>; id?: string; message?: string } | null;
 
@@ -150,7 +151,9 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
 
   revalidateTag("cars");
   await audit(user, id ? "car.update" : "car.create", `${carTitle(d)} (${carId})`);
-  return { ok: true, id: carId, message: id ? "Car updated — changes are live." : "Car added — it is now live on the website." };
+  const matched = carId ? await matchRequirementsForCar(carId) : 0;
+  const note = matched ? ` ${matched} customer requirement${matched > 1 ? "s" : ""} matched and marked done.` : "";
+  return { ok: true, id: carId, message: (id ? "Car updated — changes are live." : "Car added — it is now live on the website.") + note };
 }
 
 export async function setCarStatus(id: string, status: string) {
@@ -159,6 +162,7 @@ export async function setCarStatus(id: string, status: string) {
   await prisma.car.update({ where: { id }, data: { status, soldAt: status === "SOLD" ? new Date() : null } });
   revalidateTag("cars");
   await audit(user, "car.status", `${id} → ${status}`);
+  await matchRequirementsForCar(id);
 }
 
 export async function toggleFeatured(id: string) {
@@ -292,4 +296,149 @@ export async function clearErrors() {
   const me = await assertUser("ADMIN");
   await prisma.errorLog.deleteMany({});
   await audit(me, "errors.clear");
+}
+
+/* ───────────── REQUIREMENTS ───────────── */
+
+const phone10 = (v: unknown) => {
+  const d = String(v ?? "").replace(/\D/g, "").slice(-10);
+  return d.length === 10 ? d : null;
+};
+const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
+const optInt = (min: number, max: number) =>
+  z.string().trim().optional().transform((v, ctx) => {
+    if (!v) return null;
+    const n = Number(v.replace(/[,\s]/g, ""));
+    if (!Number.isInteger(n) || n < min || n > max) {
+      ctx.addIssue({ code: "custom", message: "Enter a valid number" });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+const requirementSchema = z.object({
+  customerName: z.string().trim().min(2, "Enter the customer's name").max(80),
+  phone: z.string().optional().transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    const p = phone10(v);
+    if (!p) ctx.addIssue({ code: "custom", message: "Enter a 10-digit mobile number" });
+    return p;
+  }),
+  brand: z.string().trim().min(2, "Enter the brand").max(40),
+  model: z.string().trim().min(1, "Enter the model").max(60),
+  variant: optText(60),
+  budgetMax: optInt(10000, 100_000_000),
+  yearMin: optInt(1980, 2100),
+  fuel: optText(20),
+  transmission: optText(20),
+  notes: optText(1000),
+});
+
+export async function createRequirement(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  let user;
+  try {
+    user = await assertUser();
+  } catch {
+    return { error: "Your session has expired. Please sign in again." };
+  }
+  const parsed = requirementSchema.safeParse(Object.fromEntries(form.entries()));
+  if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: firstError(parsed.error).fieldErrors };
+  const req = await prisma.requirement.create({ data: parsed.data });
+  await audit(user, "requirement.create", `${req.brand} ${req.model} for ${req.customerName}`);
+  const car = await matchCarForRequirement(req.id);
+  return {
+    ok: true,
+    id: req.id,
+    message: car
+      ? `Saved — ${carTitle(car)} is already in stock, so it was matched and marked done.`
+      : "Requirement saved. It will be marked done automatically when a matching car is added.",
+  };
+}
+
+const REQ_STATUSES = ["OPEN", "FULFILLED", "CANCELLED"] as const;
+
+export async function setRequirementStatus(id: string, status: string) {
+  const user = await assertUser();
+  if (!(REQ_STATUSES as readonly string[]).includes(status)) throw new Error("Bad status");
+  await prisma.requirement.update({
+    where: { id },
+    data:
+      status === "FULFILLED"
+        ? { status, fulfilledAt: new Date(), autoMatched: false }
+        : { status, fulfilledAt: null, autoMatched: false, matchedCarId: null },
+  });
+  await audit(user, "requirement.status", `${id} → ${status}`);
+}
+
+export async function deleteRequirement(id: string) {
+  const user = await assertUser();
+  await prisma.requirement.delete({ where: { id } });
+  await audit(user, "requirement.delete", id);
+}
+
+/* ───────────── FOLLOW-UPS ───────────── */
+
+const followUpSchema = z.object({
+  name: z.string().trim().min(2, "Enter the client's name").max(80),
+  phone: z.string().transform((v, ctx) => {
+    const p = phone10(v);
+    if (!p) ctx.addIssue({ code: "custom", message: "Enter a 10-digit mobile number" });
+    return p ?? "";
+  }),
+  topic: optText(120),
+  notes: optText(1000),
+  dueAt: z.string().transform((v, ctx) => {
+    const d = new Date(v);
+    if (!v || Number.isNaN(d.getTime())) ctx.addIssue({ code: "custom", message: "Pick a date and time" });
+    return d;
+  }),
+  enquiryId: z.string().regex(/^[a-z0-9]{10,40}$/i).optional().or(z.literal("")).transform((v) => v || null),
+});
+
+export async function createFollowUp(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  let user;
+  try {
+    user = await assertUser();
+  } catch {
+    return { error: "Your session has expired. Please sign in again." };
+  }
+  const parsed = followUpSchema.safeParse(Object.fromEntries(form.entries()));
+  if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: firstError(parsed.error).fieldErrors };
+  const { enquiryId, ...rest } = parsed.data;
+  const linked = enquiryId ? await prisma.enquiry.findUnique({ where: { id: enquiryId }, select: { id: true } }) : null;
+  const f = await prisma.followUp.create({ data: { ...rest, enquiryId: linked?.id ?? null } });
+  await audit(user, "followup.create", `${f.name} ${f.dueAt.toISOString()}`);
+  return { ok: true, id: f.id, message: "Follow-up scheduled." };
+}
+
+/** Mark done; optionally log what happened and schedule the next call. */
+export async function completeFollowUp(id: string, opts: { notes?: string; nextDueAt?: string } = {}) {
+  const user = await assertUser();
+  const f = await prisma.followUp.findUniqueOrThrow({ where: { id } });
+  const notes = opts.notes?.trim().slice(0, 1000);
+  await prisma.followUp.update({
+    where: { id },
+    data: { status: "DONE", doneAt: new Date(), ...(notes ? { notes: [f.notes, notes].filter(Boolean).join("\n") } : {}) },
+  });
+  const next = opts.nextDueAt ? new Date(opts.nextDueAt) : null;
+  if (next && !Number.isNaN(next.getTime())) {
+    await prisma.followUp.create({
+      data: { name: f.name, phone: f.phone, topic: f.topic, enquiryId: f.enquiryId, dueAt: next, notes: notes ? `Last call: ${notes}` : null },
+    });
+  }
+  await audit(user, "followup.done", id);
+}
+
+export async function rescheduleFollowUp(id: string, dueAt: string) {
+  const user = await assertUser();
+  const d = new Date(dueAt);
+  if (Number.isNaN(d.getTime())) throw new Error("Bad date");
+  await prisma.followUp.update({ where: { id }, data: { dueAt: d, status: "PENDING", doneAt: null } });
+  await audit(user, "followup.reschedule", id);
+}
+
+export async function deleteFollowUp(id: string) {
+  const user = await assertUser();
+  await prisma.followUp.delete({ where: { id } });
+  await audit(user, "followup.delete", id);
 }

@@ -52,7 +52,6 @@ export function CarCard({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
   const [modalMode, setModalMode] = useState<"quote" | "buy" | null>(null);
-  const [timeLeft, setTimeLeft] = useState("17:12:04");
 
   const { isSelected, toggleCar, selectionMode } = usePdfSelection();
   const selectedForPdf = isSelected(car.slug);
@@ -117,23 +116,6 @@ export function CarCard({
     }
   }, [car.slug]);
 
-  // Countdown timer simulation to match screenshot
-  useEffect(() => {
-    // Generate an offset based on car id/price for consistent variation
-    const baseSeconds = 17 * 3600 + 12 * 60 + 4;
-    const offset = Math.abs(car.price % 3600);
-    let seconds = baseSeconds + offset;
-
-    const timer = setInterval(() => {
-      seconds = seconds > 0 ? seconds - 1 : 12 * 3600;
-      const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
-      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
-      const s = String(seconds % 60).padStart(2, "0");
-      setTimeLeft(`${h}:${m}:${s}`);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [car.price]);
 
   const toggleFavorite = (e: MouseEvent) => {
     e.preventDefault();
@@ -389,9 +371,7 @@ export function CarCard({
             <div className="flex items-center gap-1.5 text-slate-700">
               <span className="h-1.5 w-1.5 rounded-full bg-rose-500 pulse-dot shrink-0" />
               <ClockIcon size={12} className="text-slate-500" />
-              <span className="font-mono text-[11px] font-semibold tracking-tight text-slate-800">
-                {timeLeft}
-              </span>
+              <Countdown seed={car.price} />
             </div>
 
             {/* Price */}
@@ -450,5 +430,21 @@ export function CarCard({
         />
       )}
     </>
+  );
+}
+
+const fmt = (n: number) => String(n).padStart(2, "0");
+
+/** Own component so only this text re-renders every second, not the whole card. */
+function Countdown({ seed }: { seed: number }) {
+  const [seconds, setSeconds] = useState(() => 17 * 3600 + 12 * 60 + 4 + Math.abs(seed % 3600));
+  useEffect(() => {
+    const t = setInterval(() => setSeconds((v) => (v > 0 ? v - 1 : 12 * 3600)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span className="font-mono text-[11px] font-semibold tracking-tight text-slate-800" suppressHydrationWarning>
+      {fmt(Math.floor(seconds / 3600))}:{fmt(Math.floor((seconds % 3600) / 60))}:{fmt(seconds % 60)}
+    </span>
   );
 }

@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteLead, updateLead } from "@/app/admin/actions";
 import { LEAD_STATUSES } from "@/lib/constants";
-import { PhoneIcon, WhatsAppIcon, TrashIcon, MailIcon, ExternalIcon } from "@/components/icons";
+import Link from "next/link";
+import { CalendarIcon, DocIcon, PhoneIcon, WhatsAppIcon, TrashIcon, MailIcon, ExternalIcon } from "@/components/icons";
 import { Pill } from "./ui";
 
 type Lead = {
@@ -70,6 +71,17 @@ export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelet
               <a href={`tel:+91${lead.phone}`} className="btn-dark !py-2"><PhoneIcon size={16} /> +91 {lead.phone}</a>
               <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-wa !py-2"><WhatsAppIcon size={16} /> WhatsApp</a>
               {lead.email && <a href={`mailto:${lead.email}`} className="btn-outline !py-2"><MailIcon size={16} /> Email</a>}
+              <Link
+                href={`/admin/follow-ups?${new URLSearchParams({ name: lead.name, phone: lead.phone, topic: subject, enquiry: lead.id })}`}
+                className="btn-outline !py-2"
+              >
+                <CalendarIcon size={16} /> Follow-up
+              </Link>
+              {lead.type !== "SELL" && (
+                <Link href={`/admin/requirements?${new URLSearchParams({ name: lead.name, phone: lead.phone })}`} className="btn-outline !py-2">
+                  <DocIcon size={16} /> Requirement
+                </Link>
+              )}
             </div>
             <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
               <dt className="text-ink-500">Interested in</dt>

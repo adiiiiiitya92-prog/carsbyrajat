@@ -28,7 +28,7 @@ export function ShareCarPdfButton({
 }: {
   car: PdfCarData;
   dealer: PdfDealerInfo;
-  variant?: "full" | "compact";
+  variant?: "full" | "compact" | "icon";
 }) {
   const [loading, setLoading] = useState(false);
   const [generated, setGenerated] = useState<GeneratedPdf | null>(null);
@@ -147,7 +147,18 @@ export function ShareCarPdfButton({
 
   return (
     <>
-      {variant === "compact" ? (
+      {variant === "icon" ? (
+        <button
+          type="button"
+          onClick={handleSharePdfClick}
+          disabled={loading}
+          aria-label="Share car details as PDF"
+          title="Share car details as PDF"
+          className="flex items-center justify-center rounded-full border border-ink-200 bg-white px-3.5 text-ink-800 transition hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700 active:scale-95 disabled:opacity-60"
+        >
+          {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" /> : <ShareIcon size={18} />}
+        </button>
+      ) : variant === "compact" ? (
         <motion.button
           type="button"
           whileHover={{ scale: 1.02 }}

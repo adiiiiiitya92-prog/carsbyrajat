@@ -16,6 +16,7 @@ export function EnquiryForm({
   whatsapp,
   type = "BUY",
   compact = false,
+  dense = false,
 }: {
   options?: Option[];
   defaultCarId?: string;
@@ -23,6 +24,8 @@ export function EnquiryForm({
   whatsapp: string;
   type?: "BUY" | "SELL" | "CONTACT";
   compact?: boolean;
+  /** One-row name + mobile, for tight spaces like the car page. */
+  dense?: boolean;
 }) {
   const [state, action, pending] = useActionState<EnquiryState | null, FormData>(submitEnquiry, null);
   const [startedAt, setStartedAt] = useState(0);
@@ -57,11 +60,11 @@ export function EnquiryForm({
         ? "Hi Cars By Rajat, I just submitted my car details to sell. Please share the best price."
         : `Hi Cars By Rajat, I just sent an enquiry${state.carLabel ? ` for the ${state.carLabel}` : ""}. Please share more details.`;
     return (
-      <div ref={statusRef} tabIndex={-1} role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center outline-none">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white">
-          <CheckIcon size={28} />
+      <div ref={statusRef} tabIndex={-1} role="status" className={`rounded-2xl border border-emerald-200 bg-emerald-50 text-center outline-none ${dense ? "p-4" : "p-6"}`}>
+        <div className={`mx-auto flex items-center justify-center rounded-full bg-emerald-500 text-white ${dense ? "h-10 w-10" : "h-14 w-14"}`}>
+          <CheckIcon size={dense ? 20 : 28} />
         </div>
-        <h3 className="mt-4 font-display text-xl font-bold text-ink-900">Enquiry sent!</h3>
+        <h3 className={`font-display font-bold text-ink-900 ${dense ? "mt-2 text-base" : "mt-4 text-xl"}`}>Enquiry sent!</h3>
         <p className="mt-2 text-sm text-ink-600">{state.message}</p>
         <a
           href={`https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(waText)}`}
@@ -79,7 +82,7 @@ export function EnquiryForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} noValidate className="space-y-4" aria-describedby="enquiry-status">
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} noValidate className={dense ? "space-y-2.5" : "space-y-4"} aria-describedby="enquiry-status">
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="_t" value={startedAt} />
       <input type="hidden" name="source" value={pathname} />
@@ -92,11 +95,15 @@ export function EnquiryForm({
 
       {type === "BUY" &&
         (lockedCar ? (
+          dense ? (
+            <input type="hidden" name="carId" value={lockedCar.id} />
+          ) : (
           <div className="rounded-xl bg-ink-50 px-4 py-3 text-sm">
             <span className="text-ink-500">Enquiring about</span>
             <p className="font-semibold text-ink-900">{lockedCar.label}</p>
             <input type="hidden" name="carId" value={lockedCar.id} />
           </div>
+          )
         ) : (
           <div>
             <label htmlFor="carId" className="field-label">Which car are you interested in?</label>
@@ -115,15 +122,15 @@ export function EnquiryForm({
           </div>
         ))}
 
-      <div className={compact ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
+      <div className={dense ? "grid grid-cols-2 gap-2" : compact ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
         <div>
-          <label htmlFor="name" className="field-label">Your name <span className="text-red-600">*</span></label>
-          <input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" className="field" placeholder="Full name" aria-invalid={!!err.name} aria-describedby={err.name ? "name-err" : undefined} />
+          <label htmlFor="name" className={dense ? "sr-only" : "field-label"}>Your name <span className="text-red-600">*</span></label>
+          <input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" className={dense ? "field !px-3 !py-2.5 text-sm" : "field"} placeholder={dense ? "Your name" : "Full name"} aria-invalid={!!err.name} aria-describedby={err.name ? "name-err" : undefined} />
           {err.name && <p id="name-err" className="field-error">{err.name}</p>}
         </div>
         <div>
-          <label htmlFor="phone" className="field-label">Mobile number <span className="text-red-600">*</span></label>
-          <input id="phone" name="phone" type="tel" inputMode="numeric" required maxLength={16} autoComplete="tel" className="field" placeholder="10-digit mobile" aria-invalid={!!err.phone} aria-describedby={err.phone ? "phone-err" : undefined} />
+          <label htmlFor="phone" className={dense ? "sr-only" : "field-label"}>Mobile number <span className="text-red-600">*</span></label>
+          <input id="phone" name="phone" type="tel" inputMode="numeric" required maxLength={16} autoComplete="tel" className={dense ? "field !px-3 !py-2.5 text-sm" : "field"} placeholder="10-digit mobile" aria-invalid={!!err.phone} aria-describedby={err.phone ? "phone-err" : undefined} />
           {err.phone && <p id="phone-err" className="field-error">{err.phone}</p>}
         </div>
       </div>
@@ -157,16 +164,16 @@ export function EnquiryForm({
         </div>
       )}
 
-      {!compact && (
+      {!compact && !dense && (
         <div>
           <label htmlFor="message" className="field-label">Message (optional)</label>
           <textarea id="message" name="message" rows={3} maxLength={1000} className="field resize-none" placeholder={type === "SELL" ? "Condition, service history, expected price…" : "Budget, preferred time to call, exchange…"} />
         </div>
       )}
 
-      <label className="flex items-start gap-3 text-sm text-ink-600">
+      <label className={`flex items-start text-ink-600 ${dense ? "gap-2 text-xs" : "gap-3 text-sm"}`}>
         <input type="checkbox" name="consent" required className="mt-0.5 h-4 w-4 shrink-0 accent-brand-500" aria-invalid={!!err.consent} />
-        <span>I agree to be contacted by Cars By Rajat on call/WhatsApp about my enquiry.</span>
+        <span>{dense ? "OK to contact me on call/WhatsApp" : "I agree to be contacted by Cars By Rajat on call/WhatsApp about my enquiry."}</span>
       </label>
       {err.consent && <p className="field-error">{err.consent}</p>}
 
@@ -178,10 +185,10 @@ export function EnquiryForm({
         )}
       </div>
 
-      <button type="submit" disabled={pending} className="btn-brand w-full !py-4 text-base">
-        {pending ? "Sending…" : type === "SELL" ? "Get Best Price" : type === "CONTACT" ? "Send Message" : "Send Enquiry"}
+      <button type="submit" disabled={pending} className={`btn-brand w-full ${dense ? "!py-2.5 text-sm" : "!py-4 text-base"}`}>
+        {pending ? "Sending…" : dense ? "Get best price / Book test drive" : type === "SELL" ? "Get Best Price" : type === "CONTACT" ? "Send Message" : "Send Enquiry"}
       </button>
-      <p className="text-center text-xs text-ink-400">We usually respond within 30 minutes during working hours.</p>
+      {!dense && <p className="text-center text-xs text-ink-400">We usually respond within 30 minutes during working hours.</p>}
     </form>
   );
 }
