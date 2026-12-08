@@ -1,3 +1,5 @@
+export const imageUrl = (file: string, size: 480 | 1200 = 1200) => `/media/${file}-${size}.webp`;
+
 export function formatPrice(inr: number) {
   if (inr >= 10000000) return `₹${trim(inr / 10000000)} Cr`;
   if (inr >= 100000) return `₹${trim(inr / 100000)} Lakh`;

@@ -9,7 +9,7 @@ export const PUBLIC_STATUSES = ["AVAILABLE", "BOOKED", "SOLD"];
 const withImages = { images: { orderBy: { position: "asc" as const } } };
 export type CarWithImages = Prisma.CarGetPayload<{ include: typeof withImages }>;
 
-export const imageUrl = (file: string, size: 480 | 1200 = 1200) => `/media/${file}-${size}.webp`;
+export { imageUrl } from "./format";
 
 export type CarFilters = {
   q?: string;

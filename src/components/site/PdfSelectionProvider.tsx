@@ -23,7 +23,7 @@ import {
   type PdfCarData,
   type PdfDealerInfo,
 } from "@/lib/carPdf";
-import { imageUrl } from "@/lib/cars";
+import { imageUrl } from "@/lib/format";
 import { carTitle, formatPrice } from "@/lib/format";
 
 export type SelectedPdfCar = {

@@ -12,3 +12,6 @@ next-env.d.ts
 /out
 /reports
 /research_notes
+
+# demo snapshot for the Vercel preview (no customer data)
+!/demo/carsbyrajat.db

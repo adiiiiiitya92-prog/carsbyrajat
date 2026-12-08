@@ -8,7 +8,7 @@ import {
   formatPrice,
   ownerLabel,
 } from "@/lib/format";
-import { imageUrl } from "@/lib/cars";
+import { imageUrl } from "@/lib/format";
 import {
   CarIcon,
   CheckIcon,

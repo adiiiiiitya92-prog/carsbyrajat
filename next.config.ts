@@ -34,8 +34,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   reactStrictMode: true,
+  outputFileTracingIncludes: { "**": ["./demo/carsbyrajat.db"] },
   experimental: {
     serverActions: { bodySizeLimit: "60mb" }, // multiple car photos per upload
+  },
+  // Vercel demo: car photos are static files in public/demo-media
+  async rewrites() {
+    return process.env.VERCEL ? { beforeFiles: [{ source: "/media/:file", destination: "/demo-media/:file" }], afterFiles: [], fallback: [] } : [];
   },
   async headers() {
     return [
