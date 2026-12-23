@@ -1,7 +1,7 @@
 "use client";
 
 import { jsPDF } from "jspdf";
-import { carTitle, emi, formatKm, formatPrice, ownerLabel } from "@/lib/format";
+import { carTitle, emi, formatKm, formatPrice, imageUrl, ownerLabel } from "@/lib/format";
 
 export type PdfCarData = {
   id: string;
@@ -92,9 +92,9 @@ async function loadCarImages(
 ): Promise<LoadedImage[]> {
   const loaded = await Promise.all(
     files.map(async (file) => {
-      const hi = await loadImageAsJpeg(`/media/${file}-1200.webp`, maxW, quality);
+      const hi = await loadImageAsJpeg(imageUrl(file, 1200), maxW, quality);
       if (hi) return hi;
-      return loadImageAsJpeg(`/media/${file}-480.webp`, maxW, quality);
+      return loadImageAsJpeg(imageUrl(file, 480), maxW, quality);
     })
   );
   return loaded.filter((x): x is LoadedImage => x !== null);

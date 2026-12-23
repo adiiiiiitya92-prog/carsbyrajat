@@ -1,6 +1,6 @@
 node_modules
 .next
-.open-next
+
 .env
 .env.local
 *.db
@@ -19,6 +19,3 @@ next-env.d.ts
 # demo snapshot for the Vercel preview (no customer data)
 !/demo/carsbyrajat.db
 
-# Wrangler local secrets and state
-.dev.vars
-.wrangler

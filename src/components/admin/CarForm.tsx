@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, startTransition } from "react";
-import { saveCar, type ActionResult } from "@/app/admin/actions";
+import { getUploadTickets, saveCar, type ActionResult } from "@/app/admin/actions";
 import { BODY_TYPES, BRANDS, CAR_STATUSES, FUELS, TRANSMISSIONS } from "@/lib/constants";
 import { AlertIcon, ArrowLeft, ArrowRight, CheckIcon, CloseIcon, PlusIcon, StarIcon } from "@/components/icons";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, imageUrl } from "@/lib/format";
 import { preparePhoto } from "@/lib/preparePhoto";
+import { uploadPhotos } from "@/lib/uploadPhotos";
 
 type ExistingImg = { id: string; file: string };
 type NewImg = { key: string; file: File; preview: string; photo: Blob | null };
@@ -41,6 +42,8 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
   const [items, setItems] = useState<Item[]>(() => (initial?.images ?? []).map((img) => ({ kind: "old", img })));
   const [removed, setRemoved] = useState<string[]>([]);
   const [preparing, setPreparing] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [price, setPrice] = useState<number>(initial?.price ?? 0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -99,36 +102,50 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
       return cur.filter((_, i) => i !== idx);
     });
 
-  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setUploadError(null);
     const fd = new FormData(e.currentTarget);
     fd.delete("photos-picker");
     let n = 0;
     const order = items.map((i) => (i.kind === "old" ? `old:${i.img.id}` : `new:${n++}`));
     fd.set("imageOrder", order.join(","));
     fd.set("removeImages", removed.join(","));
-    let photoIdx = 0;
-    for (const it of items) {
-      if (it.kind === "new") {
-        if (it.img.photo) fd.append(`photo_${photoIdx}`, it.img.photo, `photo_${photoIdx}`);
-        photoIdx++;
-      }
+    const fresh = items.flatMap((i) => (i.kind === "new" ? [i.img] : []));
+    const unreadable = fresh.findIndex((p) => !p.photo);
+    if (unreadable >= 0) {
+      setUploadError(`New photo ${unreadable + 1} could not be read. Remove it and add it again (JPG or PNG works best).`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
     }
-    fd.set("photoCount", String(photoIdx));
+    // Photos go from the browser straight to Cloudinary; the form then carries only their names.
+    try {
+      setUploading(`Uploading photos… 0/${fresh.length}`);
+      const done = await uploadPhotos(fresh.map((p) => p.photo!), getUploadTickets, (k) => setUploading(`Uploading photos… ${k}/${fresh.length}`));
+      done.forEach((p, i) => fd.set(`photo_${i}`, JSON.stringify(p)));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Photo upload failed. Please try again.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    } finally {
+      setUploading(null);
+    }
+    fd.set("photoCount", String(fresh.length));
     startTransition(() => action(fd));
   };
 
-  const busy = pending || preparing;
+  const busy = pending || preparing || !!uploading;
+  const notice: ActionResult = uploadError ? { error: uploadError } : state;
 
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate className="grid gap-6 xl:grid-cols-[1fr_340px]">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
 
       <div className="space-y-6">
-        {state && (
-          <div role={state.ok ? "status" : "alert"} className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${state.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
-            {state.ok ? <CheckIcon size={18} className="mt-0.5 shrink-0" /> : <AlertIcon size={18} className="mt-0.5 shrink-0" />}
-            <span>{state.ok ? state.message : state.error}</span>
+        {notice && (
+          <div role={notice.ok ? "status" : "alert"} className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${notice.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+            {notice.ok ? <CheckIcon size={18} className="mt-0.5 shrink-0" /> : <AlertIcon size={18} className="mt-0.5 shrink-0" />}
+            <span>{notice.ok ? notice.message : notice.error}</span>
           </div>
         )}
 
@@ -145,7 +162,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
             className={`mt-4 grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 lg:grid-cols-4 ${dragOver ? "ring-2 ring-brand-400 ring-offset-4" : ""}`}
           >
             {items.map((it, idx) => {
-              const src = it.kind === "old" ? `/media/${it.img.file}-480.webp` : it.img.preview;
+              const src = it.kind === "old" ? imageUrl(it.img.file, 480) : it.img.preview;
               const key = it.kind === "old" ? it.img.id : it.img.key;
               return (
                 <div key={key} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-ink-100 ring-1 ring-ink-100">
@@ -276,7 +293,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
             </label>
           </div>
           <button type="submit" disabled={busy} className="btn-brand mt-5 w-full !py-3.5">
-            {pending ? "Saving…" : preparing ? "Preparing photos…" : isEdit ? "Save changes" : "Publish car"}
+            {uploading ?? (pending ? "Saving…" : preparing ? "Preparing photos…" : isEdit ? "Save changes" : "Publish car")}
           </button>
           <Link href="/admin/cars" className="btn-outline mt-2 w-full !py-3">Cancel</Link>
           {isEdit && initial?.slug && initial.status !== "HIDDEN" && (

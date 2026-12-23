@@ -1,0 +1,15 @@
+{
+  "name": "cars-by-rajat-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Database API for the Cars By Rajat website. Runs on the VPS next to PostgreSQL.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.3",
+    "prisma": "6.19.3"
+  }
+}

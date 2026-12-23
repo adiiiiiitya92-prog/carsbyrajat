@@ -27,7 +27,7 @@ export async function submitEnquiry(_prev: EnquiryState | null, form: FormData):
   // Spam protection 3: rate limit per IP
   const ip = await clientIp();
   const ipHash = await hashIp(ip);
-  const rl = rateLimit(`enquiry:${ipHash}`, 5, 10 * 60 * 1000);
+  const rl = await rateLimit(`enquiry:${ipHash}`, 5, 10 * 60 * 1000);
   if (!rl.ok) return { ok: false, message: `Too many requests. Please try again in ${Math.ceil(rl.retryAfter / 60)} min or call us directly.` };
 
   const parsed = enquirySchema.safeParse(Object.fromEntries(form));

@@ -10,7 +10,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { clientIp, hashIp } from "@/lib/request";
 import { carSchema, firstError, passwordSchema, settingsSchema } from "@/lib/validation";
 import { carTitle, slugify } from "@/lib/format";
-import { deleteImageFiles, processUpload } from "@/lib/images";
+import { createUploadTickets, deleteImageFiles, isPhotoBase, type UploadTicket } from "@/lib/images";
+import { randomHex } from "@/lib/crypto";
 import { LEAD_STATUSES, CAR_STATUSES } from "@/lib/constants";
 import { SETTING_KEYS } from "@/lib/site";
 import { ROTATION_KEYS } from "@/lib/placement";
@@ -34,8 +35,8 @@ export async function login(_prev: ActionResult, form: FormData): Promise<Action
   const password = String(form.get("password") || "").slice(0, 200);
   const ip = await hashIp(await clientIp());
 
-  const byIp = rateLimit(`login-ip:${ip}`, 10, 15 * 60 * 1000);
-  const byEmail = rateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
+  const byIp = await rateLimit(`login-ip:${ip}`, 10, 15 * 60 * 1000);
+  const byEmail = await rateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
   if (!byIp.ok || !byEmail.ok) {
     return { error: `Too many attempts. Try again in ${Math.ceil(Math.max(byIp.retryAfter, byEmail.retryAfter) / 60)} minutes.` };
   }
@@ -75,6 +76,32 @@ async function uniqueSlug(base: string, excludeId?: string) {
 
 const MAX_IMAGES = 30;
 
+/** Signed Cloudinary upload forms: the browser sends photos straight there (see lib/uploadPhotos.ts). */
+export async function getUploadTickets(count: number): Promise<{ url: string; tickets: UploadTicket[] } | { error: string }> {
+  try {
+    await assertUser();
+  } catch {
+    return { error: "Your session has expired. Please sign in again." };
+  }
+  if (!Number.isInteger(count) || count < 1 || count > MAX_IMAGES) return { error: `Up to ${MAX_IMAGES} photos at a time.` };
+  try {
+    return await createUploadTickets(count);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Photo upload is not available." };
+  }
+}
+
+/** A photo the browser already uploaded: {"file":"v2-…","width":…,"height":…}. */
+function readPhoto(v: FormDataEntryValue | null) {
+  try {
+    const p = JSON.parse(String(v)) as { file?: unknown; width?: unknown; height?: unknown };
+    const size = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 && (n as number) < 20000 ? (n as number) : 0);
+    return isPhotoBase(p.file) ? { file: p.file, width: size(p.width), height: size(p.height) } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveCar(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   let user;
   try {
@@ -104,15 +131,13 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
   if (keepCount + photoCount > MAX_IMAGES) return { error: `Maximum ${MAX_IMAGES} photos per car.` };
 
   const uploaded: { file: string; width: number; height: number }[] = [];
-  try {
-    for (let i = 0; i < photoCount; i++) {
-      const f = form.get(`photo_${i}`);
-      if (!(f instanceof File) || f.size === 0) throw new Error(`Photo ${i + 1} could not be read. Remove it and add it again (JPG or PNG works best).`);
-      uploaded.push(await processUpload(f));
+  for (let i = 0; i < photoCount; i++) {
+    const photo = readPhoto(form.get(`photo_${i}`));
+    if (!photo) {
+      await Promise.all(uploaded.map((u) => deleteImageFiles(u.file)));
+      return { error: `Photo ${i + 1} did not upload. Remove it and add it again (JPG or PNG works best).` };
     }
-  } catch (err) {
-    await Promise.all(uploaded.map((u) => deleteImageFiles(u.file)));
-    return { error: err instanceof Error ? err.message : "Image upload failed." };
+    uploaded.push(photo);
   }
 
   const slug = await uniqueSlug(slugify(`${d.year} ${d.brand} ${d.model} ${d.variant ?? ""}`), id);
@@ -129,38 +154,40 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
     soldAt: d.status === "SOLD" ? existing?.soldAt ?? new Date() : null,
   };
 
-  let carId = id;
-  try {
-    await prisma.$transaction(async (tx) => {
-      const car = id ? await tx.car.update({ where: { id }, data }) : await tx.car.create({ data });
-      carId = car.id;
-      if (remove.size) await tx.carImage.deleteMany({ where: { carId: car.id, id: { in: [...remove] } } });
-      // Apply exact order from the client: tokens "old:<id>" | "new:<index>"
-      const tokens = String(form.get("imageOrder") || "").split(",").filter(Boolean);
-      const usedNew = new Set<number>();
-      let pos = 0;
-      for (const t of tokens) {
-        const [kind, ref] = t.split(":");
-        if (kind === "old" && ref && !remove.has(ref)) {
-          await tx.carImage.updateMany({ where: { id: ref, carId: car.id }, data: { position: pos++ } });
-        } else if (kind === "new") {
-          const i = Number(ref);
-          if (uploaded[i] && !usedNew.has(i)) {
-            usedNew.add(i);
-            await tx.carImage.create({ data: { carId: car.id, ...uploaded[i], position: pos++ } });
-          }
-        }
+  // One batch, one database transaction on the API (interactive transactions cannot cross HTTP).
+  const carId = id ?? `c${randomHex(12)}`;
+  const tokens = String(form.get("imageOrder") || "").split(",").filter(Boolean);
+  const imageOps = [];
+  const usedNew = new Set<number>();
+  let pos = 0;
+  // Exact order from the client: tokens "old:<id>" | "new:<index>"
+  for (const t of tokens) {
+    const [kind, ref] = t.split(":");
+    if (kind === "old" && ref && !remove.has(ref)) {
+      imageOps.push(prisma.carImage.updateMany({ where: { id: ref, carId }, data: { position: pos++ } }));
+    } else if (kind === "new") {
+      const i = Number(ref);
+      if (uploaded[i] && !usedNew.has(i)) {
+        usedNew.add(i);
+        imageOps.push(prisma.carImage.create({ data: { carId, ...uploaded[i], position: pos++ } }));
       }
-      // any uploads not referenced (shouldn't happen) are appended
-      for (const [i, u] of uploaded.entries()) if (!usedNew.has(i)) await tx.carImage.create({ data: { carId: car.id, ...u, position: pos++ } });
-    });
+    }
+  }
+  // any uploads not referenced (shouldn't happen) are appended
+  for (const [i, u] of uploaded.entries()) if (!usedNew.has(i)) imageOps.push(prisma.carImage.create({ data: { carId, ...u, position: pos++ } }));
+  try {
+    await prisma.$transaction([
+      id ? prisma.car.update({ where: { id }, data }) : prisma.car.create({ data: { ...data, id: carId } }),
+      ...(remove.size ? [prisma.carImage.deleteMany({ where: { carId, id: { in: [...remove] } } })] : []),
+      ...imageOps,
+    ]);
   } catch (err) {
     console.error(err);
     await Promise.all(uploaded.map((u) => deleteImageFiles(u.file)));
     return { error: "Could not save the car. Please try again." };
   }
 
-  // Delete removed files from disk after DB commit
+  // Delete removed photos from Cloudinary after the database commit
   const removed = existing?.images.filter((i) => remove.has(i.id)) ?? [];
   await Promise.all(removed.map((i) => deleteImageFiles(i.file)));
 
@@ -580,14 +607,10 @@ export async function saveAd(_prev: ActionResult, form: FormData): Promise<Actio
   const removeImage = form.get("removeImage") === "1";
   let image = removeImage ? null : existing?.image ?? null;
   let uploaded: string | null = null;
-  const adPhoto = form.get("ad_photo");
-  if (adPhoto instanceof File && adPhoto.size > 0) {
-    try {
-      uploaded = (await processUpload(adPhoto)).file;
-      image = uploaded;
-    } catch (err) {
-      return { error: err instanceof Error ? err.message : "Image upload failed." };
-    }
+  if (form.get("ad_photo")) {
+    const photo = readPhoto(form.get("ad_photo"));
+    if (!photo) return { error: "The banner image did not upload. Please choose it again." };
+    uploaded = image = photo.file;
   }
   if (!image && !d.carId) {
     if (uploaded) await deleteImageFiles(uploaded);

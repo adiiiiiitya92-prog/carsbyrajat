@@ -4,8 +4,8 @@ import { clientIp, hashIp, sameOrigin } from "@/lib/request";
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return new Response(null, { status: 403 });
-  const ip = hashIp(await clientIp());
-  if (!rateLimit(`logerr:${ip}`, 10, 10 * 60 * 1000).ok) return new Response(null, { status: 429 });
+  const ip = await hashIp(await clientIp());
+  if (!(await rateLimit(`logerr:${ip}`, 10, 10 * 60 * 1000)).ok) return new Response(null, { status: 429 });
   const len = Number(req.headers.get("content-length") || 0);
   if (len > 8000) return new Response(null, { status: 413 });
   try {

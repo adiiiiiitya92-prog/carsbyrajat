@@ -1,26 +1,17 @@
-import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import "server-only";
+import type { PrismaClient } from "@prisma/client";
+import { createRemoteClient } from "./remoteDb";
 
 const g = globalThis as unknown as { _prisma?: PrismaClient };
-const perRequest = new WeakMap<object, PrismaClient>();
 
-const onWorkers = () => typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-
-const connect = (config: ConstructorParameters<typeof PrismaPg>[0]) => new PrismaClient({ adapter: new PrismaPg(config) });
-
-/** PostgreSQL: through Hyperdrive on Cloudflare Workers, through DATABASE_URL everywhere else. */
+/**
+ * Production (Vercel): API_URL + API_SECRET → every query runs on the VPS API, which holds the database.
+ * Local development: DATABASE_URL → straight to PostgreSQL, no API needed.
+ */
 export async function db(): Promise<PrismaClient> {
-  if (onWorkers()) {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    const { env, ctx } = await getCloudflareContext({ async: true });
-    // Workers forbids using a socket opened by another request, so the client lives as long as its request.
-    let client = perRequest.get(ctx);
-    if (!client) {
-      client = connect({ connectionString: (env as CloudflareEnv).HYPERDRIVE.connectionString, max: 5 });
-      perRequest.set(ctx, client);
-    }
-    return client;
-  }
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-  return (g._prisma ??= connect({ connectionString: process.env.DATABASE_URL, max: 10 }));
+  if (g._prisma) return g._prisma;
+  if (process.env.API_URL) return (g._prisma = createRemoteClient());
+  if (!process.env.DATABASE_URL) throw new Error("Set API_URL and API_SECRET (production) or DATABASE_URL (local development)");
+  const { PrismaClient } = await import("@prisma/client");
+  return (g._prisma = new PrismaClient());
 }

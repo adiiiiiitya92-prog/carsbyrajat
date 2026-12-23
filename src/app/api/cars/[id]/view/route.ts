@@ -6,8 +6,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!sameOrigin(req)) return new Response(null, { status: 403 });
   const { id } = await params;
   if (!/^[a-z0-9]{10,40}$/i.test(id)) return new Response(null, { status: 400 });
-  const ip = hashIp(await clientIp());
-  if (!rateLimit(`view:${ip}:${id}`, 1, 60 * 60 * 1000).ok || !rateLimit(`views:${ip}`, 120, 60 * 60 * 1000).ok) {
+  const ip = await hashIp(await clientIp());
+  if (!(await rateLimit(`view:${ip}:${id}`, 1, 60 * 60 * 1000)).ok || !(await rateLimit(`views:${ip}`, 120, 60 * 60 * 1000)).ok) {
     return new Response(null, { status: 204 });
   }
   const prisma = await db();

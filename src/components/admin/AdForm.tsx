@@ -2,11 +2,12 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { saveAd, type ActionResult } from "@/app/admin/actions";
+import { getUploadTickets, saveAd, type ActionResult } from "@/app/admin/actions";
 import { AD_PLACEMENTS } from "@/lib/adConfig";
 import { AdCard, AdSlide } from "@/components/site/Ads";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 import { preparePhoto } from "@/lib/preparePhoto";
+import { uploadPhotos } from "@/lib/uploadPhotos";
 
 
 export type AdInitial = {
@@ -35,8 +36,10 @@ export function AdForm({ initial, cars }: { initial?: AdInitial; cars: CarOpt[] 
   const [upload, setUpload] = useState<string | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<File | null>(null);
   const err = state?.fieldErrors ?? {};
+  const notice: ActionResult = uploadError ? { error: uploadError } : state;
 
   useEffect(() => () => void (upload && URL.revokeObjectURL(upload)), [upload]);
   useEffect(() => {
@@ -59,11 +62,17 @@ export function AdForm({ initial, cars }: { initial?: AdInitial; cars: CarOpt[] 
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
         fd.delete("image");
+        setUploadError(null);
         const file = fileRef.current;
         if (file) {
+          // The banner goes from the browser straight to Cloudinary; the form carries only its name.
           setProcessing(true);
           try {
-            fd.set("ad_photo", await preparePhoto(file), "ad_photo");
+            const [photo] = await uploadPhotos([await preparePhoto(file)], getUploadTickets);
+            fd.set("ad_photo", JSON.stringify(photo));
+          } catch (err) {
+            setUploadError(err instanceof Error ? err.message : "The banner image could not be uploaded.");
+            return;
           } finally {
             setProcessing(false);
           }
@@ -143,10 +152,10 @@ export function AdForm({ initial, cars }: { initial?: AdInitial; cars: CarOpt[] 
           <span className="text-sm font-semibold text-ink-900">Show this ad on the website</span>
         </label>
 
-        {state && (
-          <p role={state.ok ? "status" : "alert"} className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm ${state.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
-            {state.ok ? <CheckIcon size={18} className="mt-0.5 shrink-0" /> : <AlertIcon size={18} className="mt-0.5 shrink-0" />}
-            {state.ok ? state.message : state.error}
+        {notice && (
+          <p role={notice.ok ? "status" : "alert"} className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm ${notice.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+            {notice.ok ? <CheckIcon size={18} className="mt-0.5 shrink-0" /> : <AlertIcon size={18} className="mt-0.5 shrink-0" />}
+            {notice.ok ? notice.message : notice.error}
           </p>
         )}
         <button type="submit" disabled={pending || processing} className="btn-dark w-full sm:w-auto">

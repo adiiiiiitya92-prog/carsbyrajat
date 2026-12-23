@@ -1,25 +1,20 @@
 /* ───────────── Car photo URLs ─────────────
-   Uploads are stored as WebP variants named `<base>-<width>.webp`.
-   Current uploads (base starts with "v2-") have 4 widths; older uploads only 480 + 1200. */
+   Photos are stored once on Cloudinary (carsbyrajat/<base>, at most 1600px wide).
+   Cloudinary makes each width on first view and caches it on its CDN. */
 export const IMAGE_WIDTHS = [480, 800, 1200, 1600] as const;
-export const LEGACY_IMAGE_WIDTHS = [480, 1200] as const;
 export type ImageWidth = (typeof IMAGE_WIDTHS)[number];
 export const IMAGE_VERSION_PREFIX = "v2-";
 
-/** Widths that actually exist for this stored photo. */
-export const imageWidths = (file: string): readonly ImageWidth[] =>
-  file.startsWith(IMAGE_VERSION_PREFIX) ? IMAGE_WIDTHS : LEGACY_IMAGE_WIDTHS;
+const CLOUD = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim();
 
-/** URL of one variant; falls back to the nearest larger width an older upload has. */
+/** Cloudinary URL of one width (photos never pass through Vercel). Without the cloud name, /media redirects there. */
 export function imageUrl(file: string, size: ImageWidth = 1200) {
-  const widths = imageWidths(file);
-  const w = widths.find((x) => x >= size) ?? widths[widths.length - 1];
-  return `/media/${file}-${w}.webp`;
+  if (!CLOUD) return `/media/${file}-${size}.webp`;
+  return `https://res.cloudinary.com/${encodeURIComponent(CLOUD)}/image/upload/c_limit,w_${size},h_${Math.round((size * 4) / 3)},q_auto,f_auto/carsbyrajat/${file}`;
 }
 
-/** `srcset` listing every stored width, so the browser downloads only the size the screen needs. */
-export const imageSrcSet = (file: string) =>
-  imageWidths(file).map((w) => `/media/${file}-${w}.webp ${w}w`).join(", ");
+/** `srcset` listing every width, so the browser downloads only the size the screen needs. */
+export const imageSrcSet = (file: string) => IMAGE_WIDTHS.map((w) => `${imageUrl(file, w)} ${w}w`).join(", ");
 
 export function formatPrice(inr: number) {
   if (inr >= 10000000) return `₹${trim(inr / 10000000)} Cr`;
