@@ -1,8 +1,7 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { completeFollowUp, deleteFollowUp, rescheduleFollowUp } from "@/app/admin/actions";
+import { completeFollowUp, deleteFollowUp, rescheduleFollowUp } from "@/actions/admin";
 import { CheckIcon, ClockIcon, InboxIcon, PhoneIcon, TrashIcon, WhatsAppIcon } from "@/components/icons";
 import { QUICK, fmtDue, toLocalInput } from "./followUpTime";
 

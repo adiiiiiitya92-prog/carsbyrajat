@@ -1,4 +1,4 @@
-# Cars By Rajat on the VPS: PostgreSQL + the database API. The website runs on Vercel.
+# Cars By Rajat on the VPS: PostgreSQL + the API. The website (React) runs on Cloudflare.
 # Settings come from .env next to this file (created by scripts/setup-env.sh).
 name: carsbyrajat
 
@@ -37,7 +37,11 @@ services:
       NODE_ENV: production
       PORT: 3010
       DATABASE_URL: postgresql://carsbyrajat:${DB_PASSWORD}@db:5432/carsbyrajat
-      API_SECRET: ${API_SECRET:?API_SECRET missing in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET missing in .env}
+      # The website address(es) allowed to call the API, comma-separated
+      CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN missing in .env}
+      SITE_URL: ${SITE_URL:-}
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     healthcheck:
@@ -48,7 +52,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 320M
           cpus: "0.5"
 
 volumes:

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { InstagramIcon, MailIcon, PhoneIcon, PinIcon, ClockIcon, WhatsAppIcon, ArrowRight } from "@/components/icons";
-import { getSettings, telHref, waHref } from "@/lib/site";
-import { getBrands } from "@/lib/cars";
+import { telHref, waHref } from "@/lib/site";
+import { useSiteData } from "./SiteData";
 import { CopyrightYear } from "./CopyrightYear";
 import { FooterWordmark } from "./FooterWordmark";
 
@@ -24,8 +24,8 @@ function ContactRow({ icon: Icon, children, href, ext }: { icon: typeof PhoneIco
   );
 }
 
-export async function Footer() {
-  const [s, brands] = await Promise.all([getSettings(), getBrands().catch(() => [])]);
+export function Footer() {
+  const { settings: s, brands } = useSiteData();
   const brandList = brands.length ? brands.slice(0, 6).map((b) => b.brand) : FALLBACK_BRANDS;
   const linkCls = "text-ink-300 transition hover:text-white hover:translate-x-0.5 inline-block";
 

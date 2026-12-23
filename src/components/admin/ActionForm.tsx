@@ -1,7 +1,6 @@
-"use client";
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
-import type { ActionResult } from "@/app/admin/actions";
+import type { ActionResult } from "@/actions/admin";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 
 /** Generic form wrapper showing success / error messages from a server action. */

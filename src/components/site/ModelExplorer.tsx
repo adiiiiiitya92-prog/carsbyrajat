@@ -1,8 +1,7 @@
-"use client";
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { ModelFolder } from "@/lib/cars";
+import type { ModelFolder } from "@server/lib/cars";
 import { MODEL_BODY_TABS } from "@/lib/constants";
 import { formatPrice, imageSrcSet, imageUrl } from "@/lib/format";
 import { ArrowLeft, ArrowRight, CarIcon } from "@/components/icons";

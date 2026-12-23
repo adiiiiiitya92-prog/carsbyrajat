@@ -1,4 +1,3 @@
-"use client";
 
 import { useState, useRef, useEffect, useCallback, MouseEvent, TouchEvent, type PointerEvent } from "react";
 import Link from "next/link";

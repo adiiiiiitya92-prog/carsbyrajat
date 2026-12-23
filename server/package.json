@@ -1,0 +1,18 @@
+{
+  "name": "carsbyrajat-api",
+  "private": true,
+  "type": "module",
+  "description": "Packages for the API image only (the Dockerfile installs these). Local development uses the root package.json.",
+  "scripts": {
+    "start": "tsx index.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "jose": "^6.2.15",
+    "prisma": "6.19.3",
+    "tsx": "^4.23.16",
+    "zod": "^3.25.76"
+  }
+}

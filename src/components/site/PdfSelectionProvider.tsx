@@ -1,5 +1,5 @@
-"use client";
 
+import { apiUrl } from "@/lib/api";
 import {
   createContext,
   useCallback,
@@ -217,7 +217,7 @@ export function PdfSelectionProvider({
 
     let fullCars: PdfCarData[] = [];
     try {
-      const resp = await fetch("/api/cars/pdf-details", {
+      const resp = await fetch(apiUrl("/api/cars/pdf-details"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slugs: selectedCars.map((c) => c.slug) }),

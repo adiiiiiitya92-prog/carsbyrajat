@@ -1,6 +1,7 @@
-# The API image needs only backend/ and prisma/schema.prisma
+# The API image needs only these
 *
-!backend/package.json
-!backend/package-lock.json
-!backend/server.mjs
+!server
+!src/lib
 !prisma/schema.prisma
+!tsconfig.json
+server/node_modules

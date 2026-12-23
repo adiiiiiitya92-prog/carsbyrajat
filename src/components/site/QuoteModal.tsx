@@ -1,4 +1,3 @@
-"use client";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -6,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CloseIcon, WhatsAppIcon, PhoneIcon, CheckIcon, ShieldIcon } from "@/components/icons";
 import { formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/format";
-import { submitEnquiry } from "@/app/actions/enquiry";
+import { submitEnquiry } from "@/actions/enquiry";
 
 type ModalCar = {
   id: string;

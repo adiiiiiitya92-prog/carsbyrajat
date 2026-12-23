@@ -12,7 +12,7 @@ docker compose build api
 docker compose up -d db
 
 echo "== Creating tables"
-docker compose run --rm api npx prisma db push --skip-generate
+docker compose run --rm api node_modules/.bin/prisma db push --skip-generate
 
 echo "== Starting the API"
 docker compose up -d api

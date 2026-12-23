@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { BudgetBracket } from "@/lib/cars";
+import type { BudgetBracket } from "@server/lib/cars";
 import { imageSrcSet, imageUrl } from "@/lib/format";
 import { ArrowRight, CarIcon } from "@/components/icons";
 

@@ -1,5 +1,6 @@
 node_modules
-.next
+dist
+.wrangler
 
 .env
 .env.local
@@ -9,13 +10,12 @@ node_modules
 /backups
 # Docker: database, photos and backups on the server
 /data
-next-env.d.ts
 *.tsbuildinfo
 
 /out
 /reports
 /research_notes
 
-# demo snapshot for the Vercel preview (no customer data)
+# old demo snapshot (no customer data)
 !/demo/carsbyrajat.db
 

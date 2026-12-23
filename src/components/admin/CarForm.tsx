@@ -1,9 +1,8 @@
-"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, startTransition } from "react";
-import { getUploadTickets, saveCar, type ActionResult } from "@/app/admin/actions";
+import { getUploadTickets, saveCar, type ActionResult } from "@/actions/admin";
 import { BODY_TYPES, BRANDS, CAR_STATUSES, FUELS, TRANSMISSIONS } from "@/lib/constants";
 import { AlertIcon, ArrowLeft, ArrowRight, CheckIcon, CloseIcon, PlusIcon, StarIcon } from "@/components/icons";
 import { formatPrice, imageUrl } from "@/lib/format";

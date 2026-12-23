@@ -1,9 +1,8 @@
-"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { deleteAd, moveAd, toggleAd } from "@/app/admin/actions";
+import { deleteAd, moveAd, toggleAd } from "@/actions/admin";
 import { ArrowLeft, EditIcon, TrashIcon } from "@/components/icons";
 
 export function AdRowActions({ id, active, first, last }: { id: string; active: boolean; first: boolean; last: boolean }) {

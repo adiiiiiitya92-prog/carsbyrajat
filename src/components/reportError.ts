@@ -1,4 +1,5 @@
-"use client";
+
+import { apiUrl } from "@/lib/api";
 
 let sent = 0;
 /** Sends client-side errors to our own monitoring endpoint (viewable in Admin → Errors). */
@@ -6,7 +7,7 @@ export function reportError(error: unknown) {
   if (sent++ > 5) return; // avoid floods from loops
   const e = error instanceof Error ? error : new Error(String(error));
   try {
-    fetch("/api/log-error", {
+    fetch(apiUrl("/api/log-error"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       keepalive: true,

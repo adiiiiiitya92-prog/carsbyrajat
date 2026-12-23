@@ -1,9 +1,8 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useRef, useTransition } from "react";
 import { BODY_TYPES, FUELS, HOME_BUDGETS, TRANSMISSIONS } from "@/lib/constants";
-import type { CarFilters } from "@/lib/cars";
+import type { CarFilters } from "@/lib/filters";
 import { SearchIcon } from "@/components/icons";
 import { budgetLabel } from "@/lib/format";
 

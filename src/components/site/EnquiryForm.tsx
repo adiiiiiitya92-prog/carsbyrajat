@@ -1,8 +1,7 @@
-"use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { submitEnquiry, type EnquiryState } from "@/app/actions/enquiry";
+import { submitEnquiry, type EnquiryState } from "@/actions/enquiry";
 import { CheckIcon, WhatsAppIcon, AlertIcon } from "@/components/icons";
 import { formatPrice } from "@/lib/format";
 import { track } from "./ConsentAndAnalytics";

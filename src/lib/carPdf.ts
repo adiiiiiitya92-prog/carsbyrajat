@@ -1,6 +1,5 @@
-"use client";
 
-import { jsPDF } from "jspdf";
+import type { jsPDF } from "jspdf";
 import { carTitle, emi, formatKm, formatPrice, imageUrl, ownerLabel } from "@/lib/format";
 
 export type PdfCarData = {
@@ -519,6 +518,8 @@ export async function generateCarPdfBrochure(
   car: PdfCarData,
   dealer: PdfDealerInfo
 ): Promise<{ file: File; blob: Blob; pageCount: number; imageCount: number }> {
+  // Loaded on first use, so visitors who never make a PDF do not download it.
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",

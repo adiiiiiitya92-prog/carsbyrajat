@@ -1,4 +1,4 @@
-import type { UploadTicket } from "./images";
+import type { UploadTicket } from "@server/lib/images";
 
 export type UploadedPhoto = { file: string; width: number; height: number };
 type Tickets = { url: string; tickets: UploadTicket[] } | { error: string };

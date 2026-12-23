@@ -3,35 +3,41 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
-    "start": "next start",
-    "lint": "next lint",
+    "dev": "vite",
+    "dev:api": "tsx watch --env-file-if-exists=.env server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "api": "tsx server/index.ts",
     "db:push": "prisma db push",
     "db:seed": "node prisma/seed.mjs",
-    "assets": "node scripts/prepare-assets.mjs",
-    "api": "node backend/server.mjs"
+    "typecheck": "tsc --noEmit",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
     "framer-motion": "^14.10.1",
     "jose": "^6.2.15",
     "jspdf": "^4.2.1",
-    "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1",
+    "react-router": "^7.18.8",
+    "tsx": "^4.23.16",
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.4",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "postcss": "^8.5.32",
+    "@vitejs/plugin-react": "^6.4.0",
     "prisma": "^6.19.3",
     "tailwindcss": "^4.3.4",
-    "typescript": "^5.9.3"
-  }
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  },
+  "type": "module"
 }

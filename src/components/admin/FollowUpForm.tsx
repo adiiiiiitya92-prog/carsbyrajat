@@ -1,8 +1,7 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
-import { createFollowUp, type ActionResult } from "@/app/admin/actions";
+import { createFollowUp, type ActionResult } from "@/actions/admin";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 import { QUICK, at, toLocalInput } from "./followUpTime";
 

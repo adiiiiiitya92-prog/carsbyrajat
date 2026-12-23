@@ -1,9 +1,8 @@
-"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { deleteRequirement, setRequirementStatus } from "@/app/admin/actions";
+import { deleteRequirement, setRequirementStatus } from "@/actions/admin";
 import { formatPrice } from "@/lib/format";
 import { CalendarIcon, CheckIcon, ExternalIcon, PhoneIcon, TrashIcon, WhatsAppIcon } from "@/components/icons";
 

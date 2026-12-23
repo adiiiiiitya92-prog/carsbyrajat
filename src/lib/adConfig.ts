@@ -7,3 +7,11 @@ export type AdPlacement = (typeof AD_PLACEMENTS)[number]["value"];
 
 /** Only same-site paths or http(s) URLs may be stored as an ad link. */
 export const isSafeAdHref = (v: string) => /^\/(?!\/)/.test(v) || /^https?:\/\/[^\s]+$/i.test(v);
+
+/** "Live" = switched on and inside its optional start/end dates. */
+export function adState(a: { active: boolean; startsAt: Date | null; endsAt: Date | null }, now = new Date()) {
+  if (!a.active) return "PAUSED" as const;
+  if (a.startsAt && a.startsAt > now) return "SCHEDULED" as const;
+  if (a.endsAt && a.endsAt < now) return "ENDED" as const;
+  return "LIVE" as const;
+}

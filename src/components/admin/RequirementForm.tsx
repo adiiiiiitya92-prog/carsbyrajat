@@ -1,8 +1,7 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { createRequirement, type ActionResult } from "@/app/admin/actions";
+import { createRequirement, type ActionResult } from "@/actions/admin";
 import { BRANDS, FUELS, TRANSMISSIONS } from "@/lib/constants";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 

@@ -1,10 +1,9 @@
-"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { logout } from "@/app/admin/actions";
-import type { SessionUser } from "@/lib/auth";
+import { logout } from "@/actions/admin";
+import type { SessionUser } from "@server/lib/auth";
 import {
   AlertIcon, CalendarIcon, CarIcon, DocIcon, CloseIcon, ExternalIcon, GridIcon, InboxIcon, LayersIcon, LogoutIcon, MegaphoneIcon, MenuIcon, PlusIcon, SettingsIcon, UserIcon, UsersIcon,
 } from "@/components/icons";

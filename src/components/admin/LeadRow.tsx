@@ -1,8 +1,7 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteLead, updateLead } from "@/app/admin/actions";
+import { deleteLead, updateLead } from "@/actions/admin";
 import { LEAD_STATUSES } from "@/lib/constants";
 import Link from "next/link";
 import { CalendarIcon, DocIcon, PhoneIcon, WhatsAppIcon, TrashIcon, MailIcon, ExternalIcon } from "@/components/icons";

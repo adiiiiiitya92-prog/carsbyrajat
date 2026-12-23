@@ -1,9 +1,8 @@
-"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { deleteCar, setCarStatus, toggleFeatured } from "@/app/admin/actions";
+import { deleteCar, setCarStatus, toggleFeatured } from "@/actions/admin";
 import { CAR_STATUSES } from "@/lib/constants";
 import { EditIcon, ExternalIcon, StarIcon, TrashIcon } from "@/components/icons";
 

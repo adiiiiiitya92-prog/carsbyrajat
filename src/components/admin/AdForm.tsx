@@ -1,8 +1,7 @@
-"use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getUploadTickets, saveAd, type ActionResult } from "@/app/admin/actions";
+import { getUploadTickets, saveAd, type ActionResult } from "@/actions/admin";
 import { AD_PLACEMENTS } from "@/lib/adConfig";
 import { AdCard, AdSlide } from "@/components/site/Ads";
 import { AlertIcon, CheckIcon } from "@/components/icons";

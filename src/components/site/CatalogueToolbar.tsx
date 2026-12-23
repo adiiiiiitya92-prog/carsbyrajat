@@ -1,10 +1,9 @@
-"use client";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import type { CarFilters } from "@/lib/cars";
+import type { CarFilters } from "@/lib/filters";
 import { FUELS, HOME_BUDGETS, TRANSMISSIONS } from "@/lib/constants";
 import { budgetLabel } from "@/lib/format";
 import { CheckIcon, CloseIcon } from "@/components/icons";

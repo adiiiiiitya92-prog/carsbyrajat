@@ -5,11 +5,11 @@ export const IMAGE_WIDTHS = [480, 800, 1200, 1600] as const;
 export type ImageWidth = (typeof IMAGE_WIDTHS)[number];
 export const IMAGE_VERSION_PREFIX = "v2-";
 
-const CLOUD = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim();
+/** VITE_CLOUDINARY_CLOUD_NAME in the browser build; CLOUDINARY_CLOUD_NAME on the API. */
+const CLOUD = ((import.meta.env?.VITE_CLOUDINARY_CLOUD_NAME as string | undefined) || globalThis.process?.env?.CLOUDINARY_CLOUD_NAME || "").trim();
 
-/** Cloudinary URL of one width (photos never pass through Vercel). Without the cloud name, /media redirects there. */
+/** Cloudinary URL of one width. */
 export function imageUrl(file: string, size: ImageWidth = 1200) {
-  if (!CLOUD) return `/media/${file}-${size}.webp`;
   return `https://res.cloudinary.com/${encodeURIComponent(CLOUD)}/image/upload/c_limit,w_${size},h_${Math.round((size * 4) / 3)},q_auto,f_auto/carsbyrajat/${file}`;
 }
 

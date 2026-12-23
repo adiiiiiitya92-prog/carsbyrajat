@@ -1,8 +1,7 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { updateUser } from "@/app/admin/actions";
+import { updateUser } from "@/actions/admin";
 
 export function UserControls({ id, role, active, self }: { id: string; role: string; active: boolean; self: boolean }) {
   const router = useRouter();

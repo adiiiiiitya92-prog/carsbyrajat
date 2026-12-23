@@ -1,8 +1,7 @@
-"use client";
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { saveFeaturedOrder, savePinnedOrder } from "@/app/admin/actions";
+import { saveFeaturedOrder, savePinnedOrder } from "@/actions/admin";
 import { ArrowLeft, CarIcon, CheckIcon, CloseIcon } from "@/components/icons";
 
 export type PlaceCar = { id: string; title: string; price: string; thumb: string | null; status: string };
