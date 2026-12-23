@@ -31,7 +31,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
     ALL: {},
   };
   const where: Prisma.FollowUpWhereInput = { ...byTab[tab] };
-  if (q) where.OR = [{ name: { contains: q } }, { phone: { contains: q.replace(/\D/g, "") || q } }, { topic: { contains: q } }];
+  if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q, mode: "insensitive" } }, { topic: { contains: q, mode: "insensitive" } }];
 
   const prisma = await db();
   const [items, overdue, today, upcoming, done] = await Promise.all([

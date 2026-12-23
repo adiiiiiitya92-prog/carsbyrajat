@@ -21,7 +21,7 @@ export default async function AdminCars({ searchParams }: { searchParams: Promis
 
   const where: Prisma.CarWhereInput = {};
   if (status) where.status = status;
-  if (q) where.OR = [{ brand: { contains: q } }, { model: { contains: q } }, { variant: { contains: q } }, { regState: { contains: q } }];
+  if (q) where.OR = [{ brand: { contains: q, mode: "insensitive" } }, { model: { contains: q, mode: "insensitive" } }, { variant: { contains: q, mode: "insensitive" } }, { regState: { contains: q, mode: "insensitive" } }];
 
   const prisma = await db();
   const [cars, total, counts] = await Promise.all([

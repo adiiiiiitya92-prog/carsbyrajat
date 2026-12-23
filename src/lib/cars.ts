@@ -59,7 +59,7 @@ function buildWhere(f: CarFilters): Prisma.CarWhereInput {
   if (f.q) {
     const terms = f.q.trim().split(/\s+/).slice(0, 5);
     where.AND = terms.map((t) => ({
-      OR: [{ brand: { contains: t } }, { model: { contains: t } }, { variant: { contains: t } }],
+      OR: [{ brand: { contains: t, mode: "insensitive" } }, { model: { contains: t, mode: "insensitive" } }, { variant: { contains: t, mode: "insensitive" } }],
     }));
   }
   return where;

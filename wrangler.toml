@@ -7,10 +7,13 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 # Variables and secrets live in the Cloudflare dashboard; keep them across git deploys.
 keep_vars = true
 
-[[d1_databases]]
-binding = "DB"
-database_name = "carsbyrajat-db"
-database_id = "7c18fc89-712e-43ce-a4bf-bbb044020071"
+# PostgreSQL on the VPS, through Cloudflare Hyperdrive (connection pooling + TLS).
+# Put the ID from: npx wrangler hyperdrive create carsbyrajat-db --connection-string="postgres://..."
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "PUT_YOUR_HYPERDRIVE_ID_HERE"
+# Used by `npm run preview:cf` only (a local Postgres); the real password never goes in git.
+localConnectionString = "postgresql://carsbyrajat:local-only@127.0.0.1:5432/carsbyrajat"
 
 [assets]
 directory = ".open-next/assets"

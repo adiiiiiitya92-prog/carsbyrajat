@@ -25,7 +25,7 @@ export default async function RequirementsPage({ searchParams }: { searchParams:
 
   const where: Prisma.RequirementWhereInput = {};
   if (tab !== "ALL") where.status = tab;
-  if (q) where.OR = [{ customerName: { contains: q } }, { brand: { contains: q } }, { model: { contains: q } }, { phone: { contains: q.replace(/\D/g, "") || q } }];
+  if (q) where.OR = [{ customerName: { contains: q, mode: "insensitive" } }, { brand: { contains: q, mode: "insensitive" } }, { model: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q, mode: "insensitive" } }];
 
   const prisma = await db();
   const [items, counts, stock] = await Promise.all([

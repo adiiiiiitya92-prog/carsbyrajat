@@ -11,7 +11,6 @@ import { clientIp, hashIp } from "@/lib/request";
 import { carSchema, firstError, passwordSchema, settingsSchema } from "@/lib/validation";
 import { carTitle, slugify } from "@/lib/format";
 import { deleteImageFiles, processUpload } from "@/lib/images";
-import { IMAGE_WIDTHS, type ImageWidth } from "@/lib/format";
 import { LEAD_STATUSES, CAR_STATUSES } from "@/lib/constants";
 import { SETTING_KEYS } from "@/lib/site";
 import { ROTATION_KEYS } from "@/lib/placement";
@@ -104,19 +103,12 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
   const photoCount = Number(form.get("photoCount") || "0");
   if (keepCount + photoCount > MAX_IMAGES) return { error: `Maximum ${MAX_IMAGES} photos per car.` };
 
-  // Extract pre-processed variants from the client
   const uploaded: { file: string; width: number; height: number }[] = [];
   try {
     for (let i = 0; i < photoCount; i++) {
-      const variants = new Map<ImageWidth, ArrayBuffer>();
-      for (const size of IMAGE_WIDTHS) {
-        const f = form.get(`variant_${i}_${size}`);
-        if (f instanceof File && f.size > 0) {
-          variants.set(size, await f.arrayBuffer());
-        }
-      }
-      if (variants.size !== IMAGE_WIDTHS.length) throw new Error("Missing image variants. Please try again.");
-      uploaded.push(await processUpload(variants));
+      const f = form.get(`photo_${i}`);
+      if (!(f instanceof File) || f.size === 0) throw new Error(`Photo ${i + 1} could not be read. Remove it and add it again (JPG or PNG works best).`);
+      uploaded.push(await processUpload(f));
     }
   } catch (err) {
     await Promise.all(uploaded.map((u) => deleteImageFiles(u.file)));
@@ -588,15 +580,10 @@ export async function saveAd(_prev: ActionResult, form: FormData): Promise<Actio
   const removeImage = form.get("removeImage") === "1";
   let image = removeImage ? null : existing?.image ?? null;
   let uploaded: string | null = null;
-  // Ad image: extract pre-processed variants from client
-  const adVariants = new Map<ImageWidth, ArrayBuffer>();
-  for (const size of IMAGE_WIDTHS) {
-    const f = form.get(`ad_variant_${size}`);
-    if (f instanceof File && f.size > 0) adVariants.set(size, await f.arrayBuffer());
-  }
-  if (adVariants.size === IMAGE_WIDTHS.length) {
+  const adPhoto = form.get("ad_photo");
+  if (adPhoto instanceof File && adPhoto.size > 0) {
     try {
-      uploaded = (await processUpload(adVariants)).file;
+      uploaded = (await processUpload(adPhoto)).file;
       image = uploaded;
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Image upload failed." };

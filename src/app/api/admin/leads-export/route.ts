@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   if (status && (LEAD_STATUSES as readonly string[]).includes(status)) where.status = status;
   if (type && (LEAD_TYPES as readonly string[]).includes(type)) where.type = type;
   if (car && /^[a-z0-9]{10,40}$/i.test(car)) where.carId = car;
-  if (q) where.OR = [{ name: { contains: q } }, { phone: { contains: q } }, { carLabel: { contains: q } }];
+  if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q, mode: "insensitive" } }, { carLabel: { contains: q, mode: "insensitive" } }];
 
   const prisma = await db();
   const rows = await prisma.enquiry.findMany({ where, orderBy: { createdAt: "desc" }, take: 20000 });

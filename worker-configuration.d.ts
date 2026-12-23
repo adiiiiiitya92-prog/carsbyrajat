@@ -1,4 +1,4 @@
 interface CloudflareEnv {
-  DB: D1Database;
+  HYPERDRIVE: Hyperdrive;
   ASSETS: Fetcher;
 }

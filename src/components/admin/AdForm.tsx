@@ -6,29 +6,8 @@ import { saveAd, type ActionResult } from "@/app/admin/actions";
 import { AD_PLACEMENTS } from "@/lib/adConfig";
 import { AdCard, AdSlide } from "@/components/site/Ads";
 import { AlertIcon, CheckIcon } from "@/components/icons";
+import { preparePhoto } from "@/lib/preparePhoto";
 
-const IMAGE_SIZES = [480, 800, 1200, 1600] as const;
-
-async function generateAdVariants(file: File): Promise<Map<number, Blob>> {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
-  const variants = new Map<number, Blob>();
-  const maxH = (w: number) => Math.round((w * 4) / 3);
-  for (const size of IMAGE_SIZES) {
-    const scale = Math.min(1, size / bmp.width, maxH(size) / bmp.height);
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, 0, 0, w, h);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.82));
-    variants.set(size, blob ?? await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/jpeg", 0.85)));
-  }
-  bmp.close();
-  return variants;
-}
 
 export type AdInitial = {
   id?: string;
@@ -84,10 +63,7 @@ export function AdForm({ initial, cars }: { initial?: AdInitial; cars: CarOpt[] 
         if (file) {
           setProcessing(true);
           try {
-            const variants = await generateAdVariants(file);
-            for (const [size, blob] of variants) {
-              fd.set(`ad_variant_${size}`, blob, `ad_${size}.webp`);
-            }
+            fd.set("ad_photo", await preparePhoto(file), "ad_photo");
           } finally {
             setProcessing(false);
           }

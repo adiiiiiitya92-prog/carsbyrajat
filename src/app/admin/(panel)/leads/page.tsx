@@ -23,7 +23,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   if (status) where.status = status;
   if (type) where.type = type;
   if (car) where.carId = car;
-  if (q) where.OR = [{ name: { contains: q } }, { phone: { contains: q.replace(/\D/g, "") || q } }, { carLabel: { contains: q } }, { sellModel: { contains: q } }];
+  if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q, mode: "insensitive" } }, { carLabel: { contains: q, mode: "insensitive" } }, { sellModel: { contains: q, mode: "insensitive" } }];
 
   const prisma = await db();
   const [leads, total, counts, carInfo] = await Promise.all([

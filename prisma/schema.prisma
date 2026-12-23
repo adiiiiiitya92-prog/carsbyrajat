@@ -1,12 +1,10 @@
-// SQLite is fast and zero-maintenance for a single-server deployment (100k+ visits/month is easy).
-// To move to PostgreSQL later: change provider to "postgresql" and DATABASE_URL.
+// PostgreSQL on the VPS. On Cloudflare Workers the app reaches it through Hyperdrive.
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

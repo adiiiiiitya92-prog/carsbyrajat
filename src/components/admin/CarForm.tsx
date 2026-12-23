@@ -7,12 +7,10 @@ import { saveCar, type ActionResult } from "@/app/admin/actions";
 import { BODY_TYPES, BRANDS, CAR_STATUSES, FUELS, TRANSMISSIONS } from "@/lib/constants";
 import { AlertIcon, ArrowLeft, ArrowRight, CheckIcon, CloseIcon, PlusIcon, StarIcon } from "@/components/icons";
 import { formatPrice } from "@/lib/format";
-
-
-const IMAGE_SIZES = [480, 800, 1200, 1600] as const;
+import { preparePhoto } from "@/lib/preparePhoto";
 
 type ExistingImg = { id: string; file: string };
-type NewImg = { key: string; file: File; preview: string; variants: Map<number, Blob> };
+type NewImg = { key: string; file: File; preview: string; photo: Blob | null };
 type Item = { kind: "old"; img: ExistingImg } | { kind: "new"; img: NewImg };
 
 export type CarFormValues = {
@@ -23,38 +21,6 @@ export type CarFormValues = {
   regState?: string | null; insurance?: string | null; description?: string | null; features?: string | null;
   status?: string; featured?: boolean; images?: ExistingImg[];
 };
-
-/** Generate WebP variants (480, 800, 1200, 1600) in the browser. */
-async function generateVariants(file: File): Promise<Map<number, Blob>> {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
-  const variants = new Map<number, Blob>();
-  const maxH = (w: number) => Math.round((w * 4) / 3);
-
-  for (const size of IMAGE_SIZES) {
-    const wScale = Math.min(1, size / bmp.width);
-    const hScale = Math.min(1, maxH(size) / bmp.height);
-    const scale = Math.min(wScale, hScale);
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
-
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, 0, 0, w, h);
-
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.82));
-    if (!blob) {
-      const jpeg = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-      if (jpeg) variants.set(size, jpeg);
-    } else {
-      variants.set(size, blob);
-    }
-  }
-  bmp.close();
-  return variants;
-}
 
 function F({ name, label, required, children, hint, error }: { name: string; label: string; required?: boolean; children: React.ReactNode; hint?: string; error?: string }) {
   return (
@@ -108,18 +74,9 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
     setPreparing(true);
     const newItems: Item[] = [];
     for (const file of arr) {
-      try {
-        const variants = await generateVariants(file);
-        newItems.push({
-          kind: "new",
-          img: { key: crypto.randomUUID(), file, preview: URL.createObjectURL(file), variants },
-        });
-      } catch {
-        newItems.push({
-          kind: "new",
-          img: { key: crypto.randomUUID(), file, preview: URL.createObjectURL(file), variants: new Map() },
-        });
-      }
+      // A photo the browser cannot decode is kept with photo: null, and saving reports it.
+      const photo = await preparePhoto(file).catch(() => null);
+      newItems.push({ kind: "new", img: { key: crypto.randomUUID(), file, preview: URL.createObjectURL(file), photo } });
     }
     setPreparing(false);
     setItems((cur) => [...cur, ...newItems]);
@@ -150,14 +107,10 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
     const order = items.map((i) => (i.kind === "old" ? `old:${i.img.id}` : `new:${n++}`));
     fd.set("imageOrder", order.join(","));
     fd.set("removeImages", removed.join(","));
-    // Attach pre-processed WebP variants for each new photo
     let photoIdx = 0;
     for (const it of items) {
       if (it.kind === "new") {
-        for (const size of IMAGE_SIZES) {
-          const blob = it.img.variants.get(size);
-          if (blob) fd.append(`variant_${photoIdx}_${size}`, blob, `v_${photoIdx}_${size}.webp`);
-        }
+        if (it.img.photo) fd.append(`photo_${photoIdx}`, it.img.photo, `photo_${photoIdx}`);
         photoIdx++;
       }
     }

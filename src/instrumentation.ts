@@ -1,17 +1,21 @@
 import type { Instrumentation } from "next";
 
 export const onRequestError: Instrumentation.onRequestError = async (err, request) => {
-  try {
-    const { db } = await import("./lib/db");
-    const prisma = await db();
-    const e = err as Error & { digest?: string };
-    await prisma.errorLog.create({
-      data: {
-        source: "server",
-        message: `${e.message || "Unknown error"}${e.digest ? ` (digest ${e.digest})` : ""}`.slice(0, 500),
-        stack: e.stack?.slice(0, 3000),
-        path: request.path?.slice(0, 200),
-      },
-    });
-  } catch {}
+  // Next also bundles this file for the edge runtime, where the Postgres driver cannot load:
+  // the import must sit inside this check so the edge bundle drops it.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    try {
+      const { db } = await import("./lib/db");
+      const prisma = await db();
+      const e = err as Error & { digest?: string };
+      await prisma.errorLog.create({
+        data: {
+          source: "server",
+          message: `${e.message || "Unknown error"}${e.digest ? ` (digest ${e.digest})` : ""}`.slice(0, 500),
+          stack: e.stack?.slice(0, 3000),
+          path: request.path?.slice(0, 200),
+        },
+      });
+    } catch {}
+  }
 };
