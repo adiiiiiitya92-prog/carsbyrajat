@@ -19,3 +19,6 @@ dist
 # old demo snapshot (no customer data)
 !/demo/carsbyrajat.db
 
+
+# personal deployment notes (local only)
+/deployment-log.md
