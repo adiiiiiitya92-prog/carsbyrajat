@@ -15,7 +15,7 @@ function isMatch(req: { brand: string; model: string }, car: { brand: string; mo
 
 async function fulfil(
   req: { id: string; customerName: string; phone: string | null },
-  car: { id: string; year: number; brand: string; model: string; variant: string | null },
+  car: { id: string; year: number | null; brand: string; model: string; variant: string | null },
 ) {
   const prisma = await db();
   const { count } = await prisma.requirement.updateMany({

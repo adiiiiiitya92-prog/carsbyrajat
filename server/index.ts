@@ -244,7 +244,7 @@ app.get("/api/meta/car/:slug", h(async (req, res) => {
   res.setHeader("Cache-Control", "public, max-age=300");
   if (!car) return res.status(404).json({ error: "Not found" });
   const title = `${carTitle(car)} for Sale in Nagpur – ${formatPrice(car.price)}`;
-  const description = `Buy used ${carTitle(car)}, ${formatKm(car.kmDriven)}, ${car.fuel}, ${car.transmission}, ${ownerLabel(car.owners)}. Inspected car at ${formatPrice(car.price)} from Cars By Rajat, Nagpur.`;
+  const description = `Buy used ${[carTitle(car), formatKm(car.kmDriven), car.fuel, car.transmission, ownerLabel(car.owners)].filter(Boolean).join(", ")}. Inspected car at ${formatPrice(car.price)} from Cars By Rajat, Nagpur.`;
   res.json({ title, description, image: car.images[0] ? imageUrl(car.images[0].file, 1200) : null, url: `${SITE_URL}/cars/${car.slug}` });
 }));
 

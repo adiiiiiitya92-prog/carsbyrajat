@@ -59,8 +59,8 @@ export default function CarPage() {
   };
 
   const specs = [
-    { icon: CalendarIcon, k: "Year", v: String(car.year) },
-    { icon: GaugeIcon, k: "KM", v: formatKm(car.kmDriven) },
+    car.year != null && { icon: CalendarIcon, k: "Year", v: String(car.year) },
+    car.kmDriven != null && { icon: GaugeIcon, k: "KM", v: formatKm(car.kmDriven) },
     { icon: FuelIcon, k: "Fuel", v: car.fuel },
     { icon: GearIcon, k: "Gearbox", v: car.transmission },
     { icon: UserIcon, k: "Owner", v: ownerLabel(car.owners) },
@@ -76,8 +76,8 @@ export default function CarPage() {
     name: title,
     brand: { "@type": "Brand", name: car.brand },
     model: car.model,
-    vehicleModelDate: String(car.year),
-    mileageFromOdometer: { "@type": "QuantitativeValue", value: car.kmDriven, unitCode: "KMT" },
+    ...(car.year != null && { vehicleModelDate: String(car.year) }),
+    ...(car.kmDriven != null && { mileageFromOdometer: { "@type": "QuantitativeValue", value: car.kmDriven, unitCode: "KMT" } }),
     fuelType: car.fuel,
     vehicleTransmission: car.transmission,
     numberOfPreviousOwners: car.owners,
@@ -94,7 +94,7 @@ export default function CarPage() {
   };
 
   const metaTitle = `${title} for Sale in Nagpur – ${formatPrice(car.price)}`;
-  const metaDescription = `Buy used ${title}, ${formatKm(car.kmDriven)}, ${car.fuel}, ${car.transmission}, ${ownerLabel(car.owners)}. Inspected car at ${formatPrice(car.price)} from Cars By Rajat, Nagpur.`;
+  const metaDescription = `Buy used ${[title, formatKm(car.kmDriven), car.fuel, car.transmission, ownerLabel(car.owners)].filter(Boolean).join(", ")}. Inspected car at ${formatPrice(car.price)} from Cars By Rajat, Nagpur.`;
 
   return (
     <>

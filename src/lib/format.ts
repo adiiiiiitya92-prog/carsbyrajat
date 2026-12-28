@@ -35,7 +35,7 @@ export function priceShort(inr: number) {
   if (inr >= 10000000) return `₹${(inr / 10000000).toFixed(2)}Cr`;
   return `₹${(inr / 100000).toFixed(2)}L`;
 }
-export const formatKm = (km: number) => `${km.toLocaleString("en-IN")} km`;
+export const formatKm = (km: number | null | undefined) => (km == null ? "" : `${km.toLocaleString("en-IN")} km`);
 export const ownerLabel = (n: number) =>
   n === 1 ? "1st Owner" : n === 2 ? "2nd Owner" : n === 3 ? "3rd Owner" : `${n}th Owner`;
 
@@ -58,8 +58,8 @@ export function budgetLabel(value: string) {
   return `${short(min)} – ${short(max)}`;
 }
 
-export function carTitle(c: { year: number; brand: string; model: string; variant?: string | null }) {
-  return `${c.year} ${c.brand} ${c.model}${c.variant ? " " + c.variant : ""}`;
+export function carTitle(c: { year: number | null; brand: string; model: string; variant?: string | null }) {
+  return `${c.year ? c.year + " " : ""}${c.brand} ${c.model}${c.variant ? " " + c.variant : ""}`;
 }
 
 export function slugify(s: string) {

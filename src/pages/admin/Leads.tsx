@@ -1,3 +1,4 @@
+import { carTitle } from "@/lib/format";
 import { useSearchParams } from "react-router";
 import { useLoader } from "@/lib/loader";
 import { Meta } from "@/components/Meta";
@@ -15,7 +16,7 @@ export default function LeadsPage() {
   const data = useLoader("adminLeads", sp);
   if (!data) return <PageLoading />;
   const { user, PER, status, type, q, car, page, leads, total, counts, carInfo } = data;
-  const carLabel = carInfo ? `${carInfo.year} ${carInfo.brand} ${carInfo.model}${carInfo.variant ? ` ${carInfo.variant}` : ""}` : null;
+  const carLabel = carInfo ? carTitle(carInfo) : null;
   const countOf = (s?: string) => (s ? counts.find((c) => c.status === s)?._count._all ?? 0 : counts.reduce((a, c) => a + c._count._all, 0));
   const pages = Math.max(1, Math.ceil(total / PER));
   const href = (patch: Record<string, string | undefined>) => {

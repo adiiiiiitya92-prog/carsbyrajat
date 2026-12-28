@@ -8,9 +8,9 @@ export type PdfCarData = {
   brand: string;
   model: string;
   variant: string | null;
-  year: number;
+  year: number | null;
   price: number;
-  kmDriven: number;
+  kmDriven: number | null;
   fuel: string;
   transmission: string;
   bodyType: string | null;
@@ -276,7 +276,7 @@ function renderCarDetailsSection(
   doc.setFontSize(9.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    cleanPdfText(`${formatKm(car.kmDriven)}  •  ${car.fuel}  •  ${car.transmission}  •  ${ownerLabel(car.owners)}`),
+    cleanPdfText([formatKm(car.kmDriven), car.fuel, car.transmission, ownerLabel(car.owners)].filter(Boolean).join("  •  ")),
     margin,
     y + titleHeight + 3
   );
@@ -331,8 +331,8 @@ function renderCarDetailsSection(
 
   // Specifications Grid
   const specs: { label: string; value: string }[] = [
-    { label: "Registration Year", value: String(car.year) },
-    { label: "Kilometres Driven", value: cleanPdfText(formatKm(car.kmDriven)) },
+    ...(car.year != null ? [{ label: "Registration Year", value: String(car.year) }] : []),
+    ...(car.kmDriven != null ? [{ label: "Kilometres Driven", value: cleanPdfText(formatKm(car.kmDriven)) }] : []),
     { label: "Fuel Type", value: cleanPdfText(car.fuel) },
     { label: "Transmission", value: cleanPdfText(car.transmission) },
     { label: "Ownership", value: cleanPdfText(ownerLabel(car.owners)) },
@@ -502,7 +502,7 @@ function renderCarDetailsSection(
 }
 
 /** "2022_Tata_Nexon_XZ_Plus.pdf" */
-export function pdfFileName(car: { year: number; brand: string; model: string; variant: string | null }) {
+export function pdfFileName(car: { year: number | null; brand: string; model: string; variant: string | null }) {
   const base = carTitle(car)
     .replace(/[^A-Za-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")

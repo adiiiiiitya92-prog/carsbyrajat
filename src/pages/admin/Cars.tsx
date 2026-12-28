@@ -79,7 +79,7 @@ export default function AdminCars() {
                           <span className="min-w-0">
                             <span className="block max-w-xs truncate font-semibold text-ink-900">{carTitle(c)}</span>
                             <span className="block text-xs text-ink-500">
-                              {formatKm(c.kmDriven)} · {c.fuel} · {c.transmission} · {c._count.images} photos{c.featured ? " · ★ Featured" : ""}
+                              {[formatKm(c.kmDriven), c.fuel, c.transmission, `${c._count.images} photos`, c.featured && "★ Featured"].filter(Boolean).join(" · ")}
                             </span>
                           </span>
                         </Link>

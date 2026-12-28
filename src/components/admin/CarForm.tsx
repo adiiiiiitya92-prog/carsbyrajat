@@ -16,7 +16,7 @@ type Item = { kind: "old"; img: ExistingImg } | { kind: "new"; img: NewImg };
 export type CarFormValues = {
   id?: string;
   slug?: string;
-  brand?: string; model?: string; variant?: string | null; year?: number; price?: number; oldPrice?: number | null; kmDriven?: number;
+  brand?: string; model?: string; variant?: string | null; year?: number | null; price?: number; oldPrice?: number | null; kmDriven?: number | null;
   fuel?: string; transmission?: string; bodyType?: string | null; owners?: number; color?: string | null;
   regState?: string | null; insurance?: string | null; description?: string | null; features?: string | null;
   status?: string; featured?: boolean; images?: ExistingImg[];
@@ -221,8 +221,8 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
             <F error={err.variant} name="variant" label="Variant">
               <input id="variant" name="variant" defaultValue={initial?.variant ?? ""} maxLength={80} className="field" placeholder="e.g. SX(O) 1.5 AT" />
             </F>
-            <F error={err.year} name="year" label="Model year" required>
-              <input id="year" name="year" type="number" inputMode="numeric" min={1990} max={new Date().getFullYear() + 1} defaultValue={initial?.year ?? ""} required className="field" aria-invalid={!!err.year} />
+            <F error={err.year} name="year" label="Model year">
+              <input id="year" name="year" type="number" inputMode="numeric" min={1990} max={new Date().getFullYear() + 1} defaultValue={initial?.year ?? ""} className="field" aria-invalid={!!err.year} />
             </F>
             <F error={err.price} name="price" label="Price (₹)" required hint={price ? formatPrice(price) : "Full amount, e.g. 1475000"}>
               <input id="price" name="price" type="number" inputMode="numeric" min={10000} step={1000} defaultValue={initial?.price ?? ""} required onChange={(e) => setPrice(Number(e.target.value) || 0)} className="field" aria-invalid={!!err.price} />
@@ -230,13 +230,13 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
             <F error={err.oldPrice} name="oldPrice" label="Old price (₹, optional)" hint="Shown struck through next to the price, e.g. ₹7.90L → ₹7.14 lakh">
               <input id="oldPrice" name="oldPrice" type="number" inputMode="numeric" min={10000} step={1000} defaultValue={initial?.oldPrice ?? ""} className="field" aria-invalid={!!err.oldPrice} />
             </F>
-            <F error={err.kmDriven} name="kmDriven" label="KM driven" required>
-              <input id="kmDriven" name="kmDriven" type="number" inputMode="numeric" min={0} defaultValue={initial?.kmDriven ?? ""} required className="field" aria-invalid={!!err.kmDriven} />
+            <F error={err.kmDriven} name="kmDriven" label="KM driven">
+              <input id="kmDriven" name="kmDriven" type="number" inputMode="numeric" min={0} defaultValue={initial?.kmDriven ?? ""} className="field" aria-invalid={!!err.kmDriven} />
             </F>
-            <F error={err.fuel} name="fuel" label="Fuel" required>
+            <F error={err.fuel} name="fuel" label="Fuel">
               <select id="fuel" name="fuel" defaultValue={initial?.fuel ?? "Petrol"} className="field">{FUELS.map((f) => <option key={f}>{f}</option>)}</select>
             </F>
-            <F error={err.transmission} name="transmission" label="Transmission" required>
+            <F error={err.transmission} name="transmission" label="Transmission">
               <select id="transmission" name="transmission" defaultValue={initial?.transmission ?? "Manual"} className="field">{TRANSMISSIONS.map((f) => <option key={f}>{f}</option>)}</select>
             </F>
             <F error={err.bodyType} name="bodyType" label="Body type">
@@ -245,7 +245,7 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
                 {BODY_TYPES.map((f) => <option key={f}>{f}</option>)}
               </select>
             </F>
-            <F error={err.owners} name="owners" label="Ownership" required>
+            <F error={err.owners} name="owners" label="Ownership">
               <select id="owners" name="owners" defaultValue={String(initial?.owners ?? 1)} className="field">
                 {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 1 ? "1st owner" : n === 2 ? "2nd owner" : n === 3 ? "3rd owner" : `${n}th owner`}</option>)}
               </select>

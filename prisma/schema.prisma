@@ -27,10 +27,10 @@ model Car {
   brand         String
   model         String
   variant       String?
-  year          Int
+  year          Int?
   price         Int // in INR
   oldPrice      Int? // optional "was" price, shown struck through when higher than price
-  kmDriven      Int
+  kmDriven      Int?
   fuel          String // Petrol | Diesel | CNG | Electric | Hybrid
   transmission  String // Manual | Automatic
   bodyType      String? // SUV | Sedan | Hatchback | MUV | Luxury | Coupe

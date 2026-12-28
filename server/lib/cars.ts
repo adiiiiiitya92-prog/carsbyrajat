@@ -41,9 +41,9 @@ function buildOrder(sort?: string): Prisma.CarOrderByWithRelationInput[] {
     case "price-desc":
       return [{ price: "desc" }];
     case "km-asc":
-      return [{ kmDriven: "asc" }];
+      return [{ kmDriven: { sort: "asc", nulls: "last" } }];
     case "year-desc":
-      return [{ year: "desc" }];
+      return [{ year: { sort: "desc", nulls: "last" } }];
     default:
       return [{ status: "asc" }, { createdAt: "desc" }];
   }

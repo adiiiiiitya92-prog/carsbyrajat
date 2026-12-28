@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect, useCallback, MouseEvent, TouchEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { emi, formatKm, imageSrcSet, imageUrl, priceLakh, priceShort } from "@/lib/format";
+import { emi, formatKm, imageSrcSet, imageUrl, priceLakh, priceShort, carTitle } from "@/lib/format";
 import { CarIcon, CheckIcon, HeartIcon, ArrowLeft, ArrowRight, PinIcon } from "@/components/icons";
 import { QuoteModal } from "./QuoteModal";
 import { usePdfSelection } from "./PdfSelectionProvider";
@@ -13,10 +13,10 @@ export type CardCar = {
   brand: string;
   model: string;
   variant: string | null;
-  year: number;
+  year: number | null;
   price: number;
   oldPrice?: number | null;
-  kmDriven: number;
+  kmDriven: number | null;
   fuel: string;
   transmission: string;
   bodyType?: string | null;
@@ -182,8 +182,8 @@ export function CarCard({
     touchEndX.current = null;
   };
 
-  const formattedTitle = `${car.year} ${car.brand} ${car.model}${car.variant ? " " + car.variant : ""}`;
-  const headline = `${car.year} ${car.brand} ${car.model}`;
+  const formattedTitle = carTitle(car);
+  const headline = carTitle({ ...car, variant: null });
   const chips = [formatKm(car.kmDriven), car.fuel, car.transmission === "Automatic" ? "Auto" : car.transmission, car.regState].filter(Boolean) as string[];
   const struck = car.oldPrice && car.oldPrice > car.price ? car.oldPrice : null;
   const blockNav = (e: MouseEvent) => {

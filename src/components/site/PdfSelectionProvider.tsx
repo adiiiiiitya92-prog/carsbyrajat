@@ -31,9 +31,9 @@ export type SelectedPdfCar = {
   brand: string;
   model: string;
   variant: string | null;
-  year: number;
+  year: number | null;
   price: number;
-  kmDriven: number;
+  kmDriven: number | null;
   fuel: string;
   transmission: string;
   bodyType?: string | null;

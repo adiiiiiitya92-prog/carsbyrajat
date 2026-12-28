@@ -138,7 +138,7 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
     uploaded.push(photo);
   }
 
-  const slug = await uniqueSlug(slugify(`${d.year} ${d.brand} ${d.model} ${d.variant ?? ""}`), id);
+  const slug = await uniqueSlug(slugify(`${d.year ?? ""} ${d.brand} ${d.model} ${d.variant ?? ""}`), id);
   const data = {
     ...d,
     bodyType: d.bodyType ?? null,

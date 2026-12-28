@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { CloseIcon, WhatsAppIcon, PhoneIcon, CheckIcon, ShieldIcon } from "@/components/icons";
-import { formatPrice } from "@/lib/format";
+import { carTitle as titleOf, formatPrice } from "@/lib/format";
 import { imageUrl } from "@/lib/format";
 import { submitEnquiry } from "@/actions/enquiry";
 
@@ -13,9 +13,9 @@ type ModalCar = {
   brand: string;
   model: string;
   variant: string | null;
-  year: number;
+  year: number | null;
   price: number;
-  kmDriven: number;
+  kmDriven: number | null;
   fuel: string;
   transmission: string;
   images?: { file: string }[];
@@ -41,7 +41,7 @@ export function QuoteModal({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
 
-  const carTitle = `${car.year} ${car.brand} ${car.model}${car.variant ? ` ${car.variant}` : ""}`;
+  const carTitle = titleOf(car);
   const img = car.images?.[0];
 
   useEffect(() => {
