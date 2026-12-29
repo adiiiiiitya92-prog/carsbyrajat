@@ -10,6 +10,7 @@ import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
 import { LeadRow } from "@/components/admin/LeadRow";
 import { DownloadIcon, SearchIcon } from "@/components/icons";
 import { usePerms } from "@/components/admin/AdminUser";
+import { DATE_PRESETS, rangeLabel } from "@/lib/dateRange";
 
 export default function LeadsPage() {
   const [params] = useSearchParams();
@@ -17,16 +18,18 @@ export default function LeadsPage() {
   const data = useLoader("adminLeads", sp);
   const canExport = usePerms().can("leads", "export");
   if (!data) return <PageLoading />;
-  const { PER, status, type, q, car, page, leads, total, counts, carInfo, names, assignees, ownOnly } = data;
+  const { PER, status, type, q, car, page, leads, total, counts, carInfo, names, assignees, ownOnly, date, from, to } = data;
   const carLabel = carInfo ? carTitle(carInfo) : null;
   const countOf = (s?: string) => (s ? counts.find((c) => c.status === s)?._count._all ?? 0 : counts.reduce((a, c) => a + c._count._all, 0));
   const pages = Math.max(1, Math.ceil(total / PER));
   const href = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ status, type, q, car, ...patch })) if (v) p.set(k, String(v));
+    for (const [k, v] of Object.entries({ status, type, q, car, date, from, to, ...patch })) if (v) p.set(k, String(v));
     return `/admin/leads${p.size ? `?${p}` : ""}`;
   };
-  const exportHref = `${apiUrl("/api/admin/leads-export")}?${new URLSearchParams(Object.entries({ status, type, q, car }).filter(([, v]) => v) as [string, string][])}`;
+  const exportHref = `${apiUrl("/api/admin/leads-export")}?${new URLSearchParams(Object.entries({ status, type, q, car, date, from, to }).filter(([, v]) => v) as [string, string][])}`;
+  const custom = !!(from || to);
+  const anyDate = !!(date || custom);
 
   return (
     <>
@@ -49,7 +52,38 @@ export default function LeadsPage() {
       />
 
       <div className="mb-4 flex flex-col gap-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex flex-wrap items-center gap-2" aria-label="Date">
+          <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">Date</span>
+          <span className="flex max-w-full gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {[{ v: undefined, l: "All dates" }, ...DATE_PRESETS].map((d) => (
+              <Link
+                key={d.v ?? "all"}
+                href={href({ date: d.v, from: undefined, to: undefined, page: undefined })}
+                aria-current={(d.v ? date === d.v : !anyDate) ? "true" : undefined}
+                className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold ${(d.v ? date === d.v : !anyDate) ? "bg-ink-900 text-white" : "bg-white text-ink-600 ring-1 ring-ink-200 hover:ring-ink-400"}`}
+              >
+                {d.l}
+              </Link>
+            ))}
+          </span>
+          <form action="/admin/leads" className="flex flex-wrap items-center gap-2">
+            {status && <input type="hidden" name="status" value={status} />}
+            {type && <input type="hidden" name="type" value={type} />}
+            {q && <input type="hidden" name="q" value={q} />}
+            {car && <input type="hidden" name="car" value={car} />}
+            <label className="flex items-center gap-1.5 text-xs text-ink-500">
+              From
+              <input type="date" name="from" defaultValue={from} key={`f${from}`} className={`h-9 rounded-lg border bg-white px-2 text-xs text-ink-800 ${custom ? "border-ink-900" : "border-ink-200"}`} />
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-ink-500">
+              To
+              <input type="date" name="to" defaultValue={to} key={`t${to}`} className={`h-9 rounded-lg border bg-white px-2 text-xs text-ink-800 ${custom ? "border-ink-900" : "border-ink-200"}`} />
+            </label>
+            <button type="submit" className="h-9 rounded-lg bg-ink-900 px-3 text-xs font-semibold text-white">Apply</button>
+            {custom && <span className="text-xs font-semibold text-ink-700">{rangeLabel(from, to)}</span>}
+          </form>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
           {[undefined, ...LEAD_STATUSES].map((s) => (
             <Link
               key={s ?? "all"}
@@ -71,6 +105,9 @@ export default function LeadsPage() {
           <form action="/admin/leads" className="relative sm:ml-auto sm:w-72">
             {status && <input type="hidden" name="status" value={status} />}
             {type && <input type="hidden" name="type" value={type} />}
+            {date && <input type="hidden" name="date" value={date} />}
+            {from && <input type="hidden" name="from" value={from} />}
+            {to && <input type="hidden" name="to" value={to} />}
             <label htmlFor="lead-q" className="sr-only">Search enquiries</label>
             <input id="lead-q" name="q" defaultValue={q} placeholder="Search name, phone, car…" className="field !py-2.5 !pl-10" />
             <SearchIcon size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
@@ -100,7 +137,7 @@ export default function LeadsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState title="No enquiries here" text={q || status || type ? "Try a different filter." : "Enquiries from the website will appear here."} />
+          <EmptyState title="No enquiries here" text={q || status || type || anyDate ? "Try a different filter or date." : "Enquiries from the website will appear here."} />
         )}
       </Panel>
 

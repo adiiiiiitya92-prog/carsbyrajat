@@ -6,6 +6,7 @@ import { NotFoundSignal, RedirectSignal, runWithCtx } from "./ctx";
 import { db } from "./lib/db";
 import { AuthError, audit, getSessionUser } from "./lib/auth";
 import { leadScope } from "./lib/scope";
+import { dateRange, readDateFilter } from "@/lib/dateRange";
 import { rateLimit } from "./lib/rate-limit";
 import { clientIp, hashIp } from "./lib/request";
 import { PUBLIC_STATUSES, getCarBySlug } from "./lib/cars";
@@ -221,7 +222,8 @@ app.get("/api/admin/leads-export", h(async (req, res) => {
   if (!user) return res.status(401).send("Please sign in to the admin first.");
   if (!user.perms.leads.export) return res.status(403).send("You do not have permission to export enquiries.");
   const sp = query(req);
-  const where: Record<string, unknown> = { ...leadScope(user) };
+  const range = dateRange(readDateFilter(sp));
+  const where: Record<string, unknown> = { ...leadScope(user), ...(range ? { createdAt: range } : {}) };
   if (sp.status && (LEAD_STATUSES as readonly string[]).includes(sp.status)) where.status = sp.status;
   if (sp.type && (LEAD_TYPES as readonly string[]).includes(sp.type)) where.type = sp.type;
   if (sp.car && /^[a-z0-9]{10,40}$/i.test(sp.car)) where.carId = sp.car;

@@ -15,6 +15,7 @@ import { getSettings } from "./lib/settings";
 import { getAds } from "./lib/ads";
 import { boostedThisWeek, readRotation } from "./lib/placement";
 import { istDayBounds } from "@/lib/followups";
+import { dateRange, readDateFilter } from "@/lib/dateRange";
 import { carTitle, formatPrice, imageUrl } from "@/lib/format";
 import { CAR_STATUSES, LEAD_STATUSES, LEAD_TYPES } from "@/lib/constants";
 import { approvableSections, ownOnly, resolvePermissions } from "@/lib/permissions";
@@ -301,7 +302,10 @@ export const loaders = {
     const q = (sp.q || "").slice(0, 60).trim();
     const car = sp.car && /^[a-z0-9]{10,40}$/i.test(sp.car) ? sp.car : undefined;
     const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
-    const scope = leadScope(user);
+    const dates = readDateFilter(sp);
+    const range = dateRange(dates);
+    // Status counts follow the person's scope and the chosen dates.
+    const scope: Prisma.EnquiryWhereInput = { ...leadScope(user), ...(range ? { createdAt: range } : {}) };
     const where: Prisma.EnquiryWhereInput = { ...scope };
     if (status) where.status = status;
     if (type) where.type = type;
@@ -319,7 +323,7 @@ export const loaders = {
     ]);
     const names = Object.fromEntries(team.map((t) => [t.id, t.name]));
     const assignees = canAssign ? team.filter((t) => t.active).map(({ id, name }) => ({ id, name })) : [];
-    return { user, PER, status, type, q, car, page, leads, total, counts, carInfo, names, assignees, canAssign, ownOnly: ownOnly(user, "leads") };
+    return { user, PER, status, type, q, car, page, leads, total, counts, carInfo, names, assignees, canAssign, ownOnly: ownOnly(user, "leads"), ...dates };
   },
 
   adminFollowUps: async (sp: Query) => {
