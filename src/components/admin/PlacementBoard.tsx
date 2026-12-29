@@ -64,7 +64,7 @@ export function OrderList({
     });
 
   const available = pool.filter((c) => !list.some((l) => l.id === c.id));
-  const btn = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-500 transition hover:bg-ink-100 hover:text-ink-900 disabled:pointer-events-none disabled:opacity-30";
+  const btn = "flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl text-ink-500 transition hover:bg-ink-100 hover:text-ink-900 disabled:pointer-events-none disabled:opacity-30";
 
   return (
     <div>
@@ -98,8 +98,8 @@ export function OrderList({
               className={`flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-5 ${dragFrom === i ? "opacity-40" : ""} ${overAt === i && dragFrom !== i ? "bg-brand-50" : ""}`}
             >
               <span aria-hidden className="hidden cursor-grab select-none text-lg leading-none text-ink-300 sm:block" title="Drag to reorder">⋮⋮</span>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-900 text-xs font-bold text-white">{i + 1}</span>
-              <span className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink-100 text-ink-300">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink-900 text-xs font-bold text-white sm:h-7 sm:w-7">{i + 1}</span>
+              <span className="flex h-9 w-12 shrink-0 items-center sm:h-10 sm:w-16 justify-center overflow-hidden rounded-lg bg-ink-100 text-ink-300">
                 {c.thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.thumb} alt="" className="h-full w-full object-cover" loading="lazy" />
@@ -108,7 +108,7 @@ export function OrderList({
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-ink-900">{c.title}</span>
+                <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink-900 sm:line-clamp-1">{c.title}</span>
                 <span className="block text-xs text-ink-500">
                   {c.price}
                   {c.status === "BOOKED" ? " · Booked" : ""}
@@ -134,13 +134,13 @@ export function OrderList({
       )}
 
       <div className="flex flex-col gap-3 border-t border-ink-100 px-3 py-4 sm:flex-row sm:items-center sm:px-5">
-        <label className="min-w-0 flex-1">
+        <label className="block min-w-0 flex-1">
           <span className="sr-only">Add a car</span>
           <select
             value=""
             onChange={(e) => add(e.target.value)}
             disabled={available.length === 0}
-            className="field !py-2.5"
+            className="field w-full min-w-0 truncate !py-2.5"
           >
             <option value="">{available.length ? "+ Add a car…" : "All live cars are already in this list"}</option>
             {available.map((c) => (
@@ -150,7 +150,7 @@ export function OrderList({
             ))}
           </select>
         </label>
-        <button type="button" onClick={save} disabled={!dirty || pending} className="btn-dark shrink-0">
+        <button type="button" onClick={save} disabled={!dirty || pending} className="btn-dark w-full shrink-0 sm:w-auto">
           {pending ? "Saving…" : dirty ? "Save order" : "Saved"}
         </button>
       </div>

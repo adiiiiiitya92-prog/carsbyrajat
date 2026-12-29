@@ -1,17 +1,14 @@
-
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import type { CarFilters } from "@/lib/filters";
-import { FUELS, HOME_BUDGETS, TRANSMISSIONS } from "@/lib/constants";
+import { HOME_BUDGETS } from "@/lib/constants";
 import { budgetLabel } from "@/lib/format";
-import { CheckIcon, CloseIcon } from "@/components/icons";
-import { Filters } from "./Filters";
+import { CheckIcon, CloseIcon, SearchIcon } from "@/components/icons";
 import { usePdfSelection } from "./PdfSelectionProvider";
 
 type Key = Exclude<keyof CarFilters, "page">;
-type MakeModels = { brand: string; models: { model: string; count: number }[] }[];
 
 const SORTS = [
   { v: "", l: "Recommended" },
@@ -21,53 +18,13 @@ const SORTS = [
   { v: "km-asc", l: "Lowest KM driven" },
 ];
 
-const Chevron = () => (
-  <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
+/** Same filters with a change; always stays on the grid (a bare ?budget= would open the budget sliders). */
 function buildHref(f: CarFilters, patch: Partial<Record<Key, string | undefined>>) {
-  const next: Record<string, string | number | undefined> = { ...f, ...patch };
+  const next: Record<string, string | number | undefined> = { ...f, ...patch, view: undefined };
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(next)) if (v && k !== "page") p.set(k, String(v));
+  if (p.has("budget")) p.set("view", "grid");
   return `/cars${p.size ? `?${p}` : ""}`;
-}
-
-/** A pill that shows its current choice; an invisible native select on top opens the phone's own picker. */
-function QuickSelect({
-  label,
-  display,
-  active,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  display: string;
-  active: boolean;
-  value: string;
-  onChange: (v: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${
-        active ? "border-ink-900 bg-ink-900 text-white" : "border-ink-200 bg-white text-ink-800"
-      }`}
-    >
-      <span className="max-w-[11rem] truncate">{display}</span>
-      <Chevron />
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 cursor-pointer appearance-none opacity-0"
-      >
-        {children}
-      </select>
-    </span>
-  );
 }
 
 function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
@@ -117,149 +74,132 @@ function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () 
   );
 }
 
-export function CatalogueToolbar({
-  f,
-  available,
-  brands,
-  makeModels,
-}: {
-  f: CarFilters;
-  available: number;
-  brands: { brand: string; count: number }[];
-  makeModels: MakeModels;
-}) {
+/** Catalogue header: search box, budget chips side by side, and sort. */
+export function CatalogueToolbar({ f, available }: { f: CarFilters; available: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [sheet, setSheet] = useState<"sort" | "filter" | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [q, setQ] = useState(f.q ?? "");
   const { selectionMode } = usePdfSelection();
+  useEffect(() => setQ(f.q ?? ""), [f.q]);
 
   const go = (patch: Partial<Record<Key, string | undefined>>) =>
     start(() => router.push(buildHref(f, patch), { scroll: false }));
 
+  const search = (e: FormEvent) => {
+    e.preventDefault();
+    go({ q: q.trim() || undefined });
+  };
+
   const budgets: { v: string; l: string }[] = HOME_BUDGETS.map((b) => ({ v: b.value, l: b.label }));
-  if (f.budget && !budgets.some((b) => b.v === f.budget)) budgets.unshift({ v: f.budget, l: budgetLabel(f.budget) });
+  if (f.budget && !budgets.some((b) => b.v === f.budget)) budgets.push({ v: f.budget, l: budgetLabel(f.budget) });
 
-  const makeValue = f.brand ? `${f.brand}::${f.model ?? ""}` : "";
-  const makeDisplay = f.model ? f.model : f.brand || "Make & Model";
-
+  // Filters that came from other pages (a brand, a body type…): shown so they can be removed.
   const chips: { key: string; label: string; href: string }[] = [];
-  if (f.q) chips.push({ key: "q", label: `“${f.q}”`, href: buildHref(f, { q: undefined }) });
   if (f.brand) chips.push({ key: "brand", label: f.brand, href: buildHref(f, { brand: undefined, model: undefined }) });
   if (f.model) chips.push({ key: "model", label: f.model, href: buildHref(f, { model: undefined }) });
-  if (f.budget) chips.push({ key: "budget", label: budgetLabel(f.budget), href: buildHref(f, { budget: undefined }) });
   if (f.body) chips.push({ key: "body", label: f.body, href: buildHref(f, { body: undefined }) });
   if (f.fuel) chips.push({ key: "fuel", label: f.fuel, href: buildHref(f, { fuel: undefined }) });
   if (f.transmission) chips.push({ key: "transmission", label: f.transmission, href: buildHref(f, { transmission: undefined }) });
 
-  // Make & Model is one choice, so a model chip doesn't add to the badge when its brand is set.
-  const filterCount = chips.filter((c) => !(c.key === "model" && f.brand)).length;
-  const sortLabel = SORTS.find((s) => s.v === (f.sort ?? ""))?.l ?? "Recommended";
+  const sortValue = f.sort ?? "";
+  const chip = (active: boolean) =>
+    `inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition active:scale-95 ${
+      active ? "border-ink-900 bg-ink-900 text-white" : "border-ink-200 bg-white text-ink-700 hover:border-ink-400"
+    }`;
 
   return (
     <>
       <div
-        className={`sticky top-16 z-20 -mx-4 border-b border-ink-100 bg-white/95 px-4 py-2.5 backdrop-blur-md transition sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none ${
+        className={`sticky top-16 z-20 -mx-4 border-b border-ink-100 bg-white/95 px-4 py-3 backdrop-blur-md transition sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none ${
           pending ? "opacity-70" : ""
         }`}
         aria-busy={pending}
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-display text-base font-extrabold text-ink-900 sm:text-lg" aria-live="polite">
-            {available} {available === 1 ? "Car" : "Cars"} Available
-          </p>
-          <p className="hidden text-sm text-ink-500 lg:block">Sorted by: <span className="font-semibold text-ink-800">{sortLabel}</span></p>
-        </div>
-
-        <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none sm:-mx-6 sm:px-6 lg:hidden">
-          <QuickSelect label="Price range" display={f.budget ? budgetLabel(f.budget) : "Price Range"} active={!!f.budget} value={f.budget ?? ""} onChange={(v) => go({ budget: v || undefined })}>
-            <option value="">Any price</option>
-            {budgets.map((b) => <option key={b.v} value={b.v}>{b.l}</option>)}
-          </QuickSelect>
-          <QuickSelect
-            label="Make and model"
-            display={makeDisplay}
-            active={!!f.brand}
-            value={makeValue}
-            onChange={(v) => {
-              const [brand, model] = v.split("::");
-              go({ brand: brand || undefined, model: model || undefined });
-            }}
-          >
-            <option value="">All makes</option>
-            {makeModels.map((m) => (
-              <optgroup key={m.brand} label={m.brand}>
-                <option value={`${m.brand}::`}>All {m.brand}</option>
-                {m.models.map((x) => (
-                  <option key={x.model} value={`${m.brand}::${x.model}`}>{x.model} ({x.count})</option>
-                ))}
-              </optgroup>
-            ))}
-          </QuickSelect>
-          <QuickSelect label="Fuel type" display={f.fuel || "Fuel Type"} active={!!f.fuel} value={f.fuel ?? ""} onChange={(v) => go({ fuel: v || undefined })}>
-            <option value="">Any fuel</option>
-            {FUELS.map((x) => <option key={x} value={x}>{x}</option>)}
-          </QuickSelect>
-          <QuickSelect label="Transmission" display={f.transmission || "Transmission"} active={!!f.transmission} value={f.transmission ?? ""} onChange={(v) => go({ transmission: v || undefined })}>
-            <option value="">Any transmission</option>
-            {TRANSMISSIONS.map((x) => <option key={x} value={x}>{x}</option>)}
-          </QuickSelect>
-        </div>
-
-        {chips.length > 0 && (
-          <div className="-mx-4 mt-2 flex items-center gap-2 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-3 lg:flex-wrap lg:px-0">
-            {chips.map((c) => (
-              <Link
-                key={c.key}
-                href={c.href}
-                scroll={false}
-                aria-label={`Remove filter ${c.label}`}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-brand-300 bg-brand-50 pl-3 pr-2 text-xs font-bold text-ink-900 transition active:scale-95 hover:border-brand-500"
-              >
-                {c.label}
-                <CloseIcon size={13} />
-              </Link>
-            ))}
-            {chips.length > 1 && (
-              <Link href="/cars" scroll={false} className="inline-flex min-h-9 shrink-0 items-center px-2 text-xs font-bold text-brand-600 underline underline-offset-2">
-                Clear all
-              </Link>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <form role="search" onSubmit={search} className="relative flex-1">
+            <label htmlFor="cars-q" className="sr-only">Search cars</label>
+            <SearchIcon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-400" />
+            <input
+              id="cars-q"
+              type="search"
+              enterKeyHint="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search brand or model"
+              maxLength={60}
+              className="h-12 w-full rounded-full border border-ink-200 bg-white pl-11 pr-24 text-[16px] text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-ink-900"
+            />
+            {f.q && (
+              <button type="button" onClick={() => { setQ(""); go({ q: undefined }); }} aria-label="Clear search" className="absolute right-[4.6rem] top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-400 hover:text-ink-900">
+                <CloseIcon size={16} />
+              </button>
             )}
-          </div>
-        )}
-      </div>
-
-      {/* Mobile Sort / Filter bar; lifts above the PDF share dock while cars are selected */}
-      <div
-        className={`fixed left-1/2 z-30 -translate-x-1/2 transition-[bottom] duration-300 lg:hidden ${
-          selectionMode ? "bottom-[140px]" : "bottom-[76px]"
-        }`}
-      >
-        <div className="flex overflow-hidden rounded-full border border-ink-800 bg-ink-900 text-white shadow-lift">
-          <button type="button" onClick={() => setSheet("sort")} className="flex min-h-11 items-center gap-2 px-5 text-sm font-bold">
-            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" /></svg>
+            <button type="submit" className="absolute right-1.5 top-1/2 h-9 -translate-y-1/2 rounded-full bg-ink-900 px-4 text-sm font-bold text-white">
+              Search
+            </button>
+          </form>
+          <label className="hidden items-center gap-2 text-sm text-ink-500 lg:flex">
             Sort
+            <select value={sortValue} onChange={(e) => go({ sort: e.target.value || undefined })} className="h-12 rounded-full border border-ink-200 bg-white px-4 text-sm font-semibold text-ink-800">
+              {SORTS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Budget">
+          <button type="button" onClick={() => go({ budget: undefined })} aria-pressed={!f.budget} className={chip(!f.budget)}>
+            All budgets
           </button>
-          <span aria-hidden className="my-2.5 w-px bg-white/20" />
-          <button type="button" onClick={() => setSheet("filter")} className="flex min-h-11 items-center gap-2 px-5 text-sm font-bold">
-            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-            Filter
-            {filterCount > 0 && (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-[11px] font-extrabold text-ink-950">{filterCount}</span>
-            )}
-          </button>
+          {budgets.map((b) => (
+            <button key={b.v} type="button" onClick={() => go({ budget: f.budget === b.v ? undefined : b.v })} aria-pressed={f.budget === b.v} className={chip(f.budget === b.v)}>
+              {b.l}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="font-display text-base font-extrabold text-ink-900 sm:text-lg" aria-live="polite">
+            {available} {available === 1 ? "Car" : "Cars"} {f.q ? <>for “{f.q}”</> : "Available"}
+          </p>
+          {chips.map((c) => (
+            <Link
+              key={c.key}
+              href={c.href}
+              scroll={false}
+              aria-label={`Remove filter ${c.label}`}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-brand-300 bg-brand-50 pl-3 pr-2 text-xs font-bold text-ink-900 transition active:scale-95 hover:border-brand-500"
+            >
+              {c.label}
+              <CloseIcon size={13} />
+            </Link>
+          ))}
+          {(chips.length > 0 || f.q || f.budget) && (
+            <Link href="/cars?view=grid" scroll={false} className="text-xs font-bold text-brand-600 underline underline-offset-2">
+              Clear all
+            </Link>
+          )}
         </div>
       </div>
 
-      <Sheet open={sheet === "sort"} onClose={() => setSheet(null)} title="Sort by">
+      {/* Mobile Sort button; lifts above the PDF share dock while cars are selected */}
+      <div className={`fixed left-1/2 z-30 -translate-x-1/2 transition-[bottom] duration-300 lg:hidden ${selectionMode ? "bottom-[140px]" : "bottom-[76px]"}`}>
+        <button type="button" onClick={() => setSortOpen(true)} className="flex min-h-11 items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-6 text-sm font-bold text-white shadow-lift">
+          <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" /></svg>
+          Sort
+        </button>
+      </div>
+
+      <Sheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort by">
         <ul className="divide-y divide-ink-100">
           {SORTS.map((s) => {
-            const on = (f.sort ?? "") === s.v;
+            const on = sortValue === s.v;
             return (
               <li key={s.v}>
                 <button
                   type="button"
                   onClick={() => {
-                    setSheet(null);
+                    setSortOpen(false);
                     go({ sort: s.v || undefined });
                   }}
                   className={`flex min-h-12 w-full items-center justify-between text-left text-[15px] ${on ? "font-bold text-ink-900" : "text-ink-700"}`}
@@ -271,10 +211,6 @@ export function CatalogueToolbar({
             );
           })}
         </ul>
-      </Sheet>
-
-      <Sheet open={sheet === "filter"} onClose={() => setSheet(null)} title="Filters">
-        <Filters f={f} brands={brands} prefix="m" onApplied={() => setSheet(null)} />
       </Sheet>
     </>
   );

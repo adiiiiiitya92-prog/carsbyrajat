@@ -36,16 +36,16 @@ export default function PlacementPage() {
       />
       {!canEdit && <ReadOnlyNote />}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Home page · Featured cars slider">
-          <p className="border-b border-ink-100 px-5 py-3 text-sm text-ink-500">
+          <p className="border-b border-ink-100 px-4 py-3 text-sm text-ink-500 sm:px-5">
             Car #1 shows first. Drag rows (computer) or use ↑ ↓ (phone), then <b>Save order</b>. Removing a car here also un-features it.
           </p>
           <OrderList kind="featured" initial={featured} pool={pool} empty="No featured cars yet. Add one below." />
         </Panel>
 
         <Panel title="Buy Cars page · Pinned to the top">
-          <p className="border-b border-ink-100 px-5 py-3 text-sm text-ink-500">
+          <p className="border-b border-ink-100 px-4 py-3 text-sm text-ink-500 sm:px-5">
             These cars always come first on the Buy Cars list (Recommended sort), in this order. Leave empty to let the list sort itself.
           </p>
           <OrderList kind="pinned" initial={pinned} pool={pool} empty="Nothing pinned. Add a car below to keep it at the top." />
@@ -53,7 +53,7 @@ export default function PlacementPage() {
       </div>
 
       <Panel title="Weekly rotation of older cars" className="mt-6">
-        <div className="grid gap-8 p-5 lg:grid-cols-2">
+        <div className="grid gap-8 p-4 sm:p-5 lg:grid-cols-2 [&>*]:min-w-0">
           <ActionForm action={saveRotation} submitLabel="Save rotation">
             <p className="text-sm text-ink-600">
               Every Monday, a fresh set of older cars (listed a while ago and still available) is moved to the top of the Buy Cars list and the home page sliders, so they get seen again. Pinned cars stay above them.

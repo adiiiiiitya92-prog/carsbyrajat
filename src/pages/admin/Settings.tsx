@@ -7,7 +7,7 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { ReadOnlyNote, usePerms } from "@/components/admin/AdminUser";
 
 const FIELDS: { key: string; label: string; hint?: string; type?: string; required?: boolean }[] = [
-  { key: "phone", label: "Phone number", hint: "Shown on the website and used for the Call button, e.g. +91 83780 70386", required: true },
+  { key: "phone", label: "Phone number", hint: "Shown on the website and used for the Call button, e.g. +91 75592 18346", required: true },
   { key: "whatsapp", label: "WhatsApp number", hint: "Digits with country code, no spaces, e.g. 918378070386", required: true },
   { key: "email", label: "Email", type: "email", hint: "Leave empty to hide email on the website" },
   { key: "address", label: "Showroom address" },

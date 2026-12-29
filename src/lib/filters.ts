@@ -8,6 +8,8 @@ export type CarFilters = {
   body?: string;
   budget?: string;
   sort?: string;
+  /** "grid": keep the grid even when only a budget is chosen (a bare ?budget= opens the budget sliders). */
+  view?: "grid";
   page?: number;
 };
 
@@ -27,6 +29,7 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
     body: one("body"),
     budget: one("budget"),
     sort: one("sort"),
+    view: one("view") === "grid" ? "grid" : undefined,
     page,
   };
 }

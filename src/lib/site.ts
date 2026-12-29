@@ -15,7 +15,7 @@ export type SiteSettings = {
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
-  phone: "+91 83780 70386",
+  phone: "+91 75592 18346",
   whatsapp: "918378070386",
   email: "",
   address: "Nagpur, Maharashtra",

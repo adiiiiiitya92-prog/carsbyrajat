@@ -14,7 +14,6 @@ import { AdCard } from "@/components/site/Ads";
 import { CarCard } from "@/components/site/CarCard";
 import { CarSectionSlider } from "@/components/site/CarSectionSlider";
 import { CatalogueToolbar } from "@/components/site/CatalogueToolbar";
-import { Filters } from "@/components/site/Filters";
 import { WhatsAppIcon, CarIcon } from "@/components/icons";
 
 function CarsMeta({ f }: { f: CarFilters }) {
@@ -52,7 +51,7 @@ export default function CarsPage() {
   }
 
   const page = f.page || 1;
-  const { cars, available, pages, brands, makeModels, s, ads } = data;
+  const { cars, available, pages, s, ads } = data;
   // One ad after every AD_EVERY cars, cycling through the live ads (offset by page so each page shows a different one first).
   const AD_EVERY = 6;
   const adAfter = (idx: number) => {
@@ -82,18 +81,12 @@ export default function CarsPage() {
         </div>
       </section>
 
-      <div className="container-x grid gap-8 pb-28 pt-0 lg:grid-cols-[280px_1fr] lg:pb-10 lg:pt-10">
-        <aside aria-label="Filters" className="hidden lg:block">
-          <div className="card sticky top-24 p-5">
-            <Filters key={JSON.stringify(f)} f={f} brands={brands} />
-          </div>
-        </aside>
-
+      <div className="container-x pb-28 pt-0 lg:pb-10 lg:pt-8">
         <div className="min-w-0">
-          <CatalogueToolbar f={f} available={available} brands={brands} makeModels={makeModels} />
+          <CatalogueToolbar f={f} available={available} />
           {cars.length > 0 ? (
             <>
-              <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+              <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
                 {cars.map((car, idx) => {
                   const ad = adAfter(idx);
                   return (
@@ -134,10 +127,10 @@ export default function CarsPage() {
           ) : (
             <div className="mt-4 rounded-2xl border border-dashed border-ink-200 p-10 text-center">
               <CarIcon size={44} className="mx-auto text-ink-300" />
-              <h2 className="mt-4 font-display text-xl font-bold text-ink-900">No cars match these filters</h2>
-              <p className="mt-2 text-ink-500">Try removing a filter — or tell us what you want and we&apos;ll source it.</p>
+              <h2 className="mt-4 font-display text-xl font-bold text-ink-900">No cars match your search</h2>
+              <p className="mt-2 text-ink-500">Try another name or budget — or tell us what you want and we&apos;ll source it.</p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <Link href="/cars" className="btn-outline">Clear filters</Link>
+                <Link href="/cars?view=grid" className="btn-outline">Show all cars</Link>
                 <a href={waHref(s.whatsapp, "Hi, I'm looking for a specific car. Can you help?")} target="_blank" rel="noopener noreferrer" className="btn-wa">
                   <WhatsAppIcon size={18} /> Request a car
                 </a>
