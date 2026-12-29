@@ -8,13 +8,20 @@ import { PageHeader, Panel } from "@/components/admin/ui";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { UserControls } from "@/components/admin/UserControls";
 import { PermissionEditor } from "@/components/admin/PermissionEditor";
-import { PRESETS, SECTIONS, type Permissions } from "@/lib/permissions";
+import { PRESETS, SECTIONS, isScoped, type Permissions } from "@/lib/permissions";
 
-/** "Cars (view, edit) · Enquiries (view)" */
+/** "Cars (view, edit) · Enquiries (edit, export, own only)" */
 function summary(perms: Permissions) {
   const parts = SECTIONS.filter((s) => perms[s.key].view).map((s) => {
     const p = perms[s.key];
-    const acts = [p.create && "create", p.edit && "edit", p.delete && (p.approval ? "delete with approval" : "delete")].filter(Boolean);
+    const acts = [
+      p.create && "create",
+      p.edit && "edit",
+      p.delete && (p.approval ? "delete with OK" : "delete"),
+      p.export && "export",
+      p.approve && "approve",
+      isScoped(s.key) && p.scope === "own" && "own only",
+    ].filter(Boolean);
     return acts.length ? `${s.label} (${acts.join(", ")})` : `${s.label} (view)`;
   });
   return parts.length ? parts.join(" · ") : "No access yet";
@@ -29,8 +36,8 @@ export default function UsersPage() {
   return (
     <>
       <Meta admin title="Team & roles" />
-      <PageHeader title="Team & roles" subtitle="Admins can do everything. For each staff member, choose which sections they can open and whether they can view, create, edit or delete — and whether a delete needs your approval." />
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <PageHeader title="Team & roles" subtitle="Admins can do everything. For each staff member, press Access and tick what they can view, create, edit, delete, export or approve in every module, and whether they see all records or only their own." />
+      <div className="grid gap-6 2xl:grid-cols-[1fr_360px]">
         <Panel title="Team members">
           <ul className="divide-y divide-ink-100">
             {users.map((u) => (

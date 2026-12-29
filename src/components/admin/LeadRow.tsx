@@ -1,7 +1,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteLead, updateLead } from "@/actions/admin";
+import { assignLead, deleteLead, updateLead } from "@/actions/admin";
 import { LEAD_STATUSES } from "@/lib/constants";
 import Link from "next/link";
 import { CalendarIcon, DocIcon, PhoneIcon, WhatsAppIcon, TrashIcon, MailIcon, ExternalIcon } from "@/components/icons";
@@ -11,12 +11,15 @@ import { actionError, afterDelete, usePerms } from "./AdminUser";
 type Lead = {
   id: string; type: string; name: string; phone: string; email: string | null; city: string | null; message: string | null;
   carLabel: string | null; carSlug: string | null; sellBrand: string | null; sellModel: string | null; sellYear: number | null;
-  sellKm: number | null; status: string; notes: string | null; source: string | null; createdAt: string;
+  sellKm: number | null; status: string; notes: string | null; source: string | null; createdAt: string; assignedToId: string | null;
 };
+
+/** Who can be picked, and names for showing who has it. Empty `assignees` = this person cannot reassign. */
+export type AssignInfo = { assignees: { id: string; name: string }[]; names: Record<string, string> };
 
 const STATUS_LABEL: Record<string, string> = { NEW: "New", CONTACTED: "Contacted", VISIT: "Visit booked", CLOSED: "Won / Closed", LOST: "Lost" };
 
-export function LeadRow({ lead, defaultOpen }: { lead: Lead; defaultOpen?: boolean }) {
+export function LeadRow({ lead, defaultOpen, assign }: { lead: Lead; defaultOpen?: boolean; assign?: AssignInfo }) {
   const router = useRouter();
   const { can, needsApproval } = usePerms();
   const canEdit = can("leads", "edit");
@@ -27,6 +30,8 @@ export function LeadRow({ lead, defaultOpen }: { lead: Lead; defaultOpen?: boole
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const created = new Date(lead.createdAt);
+  const assignedName = lead.assignedToId ? assign?.names[lead.assignedToId] ?? "Someone" : null;
+  const canAssign = canEdit && !!assign?.assignees.length;
   const subject =
     lead.type === "SELL"
       ? `Selling: ${[lead.sellYear, lead.sellBrand, lead.sellModel].filter(Boolean).join(" ") || "car details pending"}${lead.sellKm ? ` · ${lead.sellKm.toLocaleString("en-IN")} km` : ""}`
@@ -58,7 +63,10 @@ export function LeadRow({ lead, defaultOpen }: { lead: Lead; defaultOpen?: boole
             <span className="font-semibold text-ink-900">{lead.name}</span>
             <Pill value={lead.type} />
           </span>
-          <span className="block truncate text-sm text-ink-500">{subject}</span>
+          <span className="block truncate text-sm text-ink-500">
+            {subject}
+            {assignedName && <span className="ml-2 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-600">→ {assignedName}</span>}
+          </span>
         </span>
         <span className="hidden shrink-0 text-right sm:block">
           <Pill value={lead.status} />
@@ -110,6 +118,27 @@ export function LeadRow({ lead, defaultOpen }: { lead: Lead; defaultOpen?: boole
             )}
           </div>
           <div className="space-y-3">
+            {canAssign ? (
+              <div>
+                <label htmlFor={`assign-${lead.id}`} className="field-label">Assigned to</label>
+                <select
+                  id={`assign-${lead.id}`}
+                  disabled={pending}
+                  value={lead.assignedToId ?? ""}
+                  onChange={(e) => run(() => assignLead(lead.id, e.target.value || null))}
+                  className="field !py-2 text-sm"
+                  style={{ fontSize: 14 }}
+                >
+                  <option value="">Nobody yet</option>
+                  {lead.assignedToId && !assign!.assignees.some((a) => a.id === lead.assignedToId) && <option value={lead.assignedToId}>{assignedName} (switched off)</option>}
+                  {assign!.assignees.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              assignedName && <p className="text-sm text-ink-600">Assigned to <b>{assignedName}</b></p>
+            )}
             <div>
               <span className="field-label">Status</span>
               <div className="flex flex-wrap gap-2">

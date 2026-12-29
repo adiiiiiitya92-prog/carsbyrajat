@@ -34,3 +34,4 @@ export const moveAd = action<typeof A.moveAd>("moveAd");
 export const deleteAd = action<typeof A.deleteAd>("deleteAd");
 export const updatePermissions = action<typeof A.updatePermissions>("updatePermissions");
 export const decideApproval = action<typeof A.decideApproval>("decideApproval");
+export const assignLead = action<typeof A.assignLead>("assignLead");

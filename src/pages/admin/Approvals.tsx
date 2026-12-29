@@ -15,7 +15,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   REJECTED: { label: "Rejected · kept", cls: "bg-ink-100 text-ink-600 ring-ink-200" },
 };
 
-type Req = { id: string; section: string; label: string; requestedByName: string; requestedByEmail: string; status: string; decidedByEmail: string | null; decidedAt: Date | null; createdAt: Date };
+type Req = { id: string; section: string; label: string; requestedByName: string; requestedByEmail: string; status: string; decidedByEmail: string | null; decidedAt: Date | null; createdAt: Date; canDecide?: boolean };
 
 function Decide({ id }: { id: string }) {
   const router = useRouter();
@@ -41,7 +41,7 @@ function Decide({ id }: { id: string }) {
   );
 }
 
-function Row({ r, admin }: { r: Req; admin: boolean }) {
+function Row({ r }: { r: Req }) {
   const st = STATUS[r.status] ?? STATUS.PENDING;
   return (
     <li className="flex flex-wrap items-center gap-4 px-5 py-4">
@@ -55,7 +55,7 @@ function Row({ r, admin }: { r: Req; admin: boolean }) {
           {r.decidedAt && ` · ${r.status === "APPROVED" ? "approved" : "rejected"} by ${r.decidedByEmail} ${timeAgo(r.decidedAt)}`}
         </span>
       </span>
-      {admin && r.status === "PENDING" ? <Decide id={r.id} /> : <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${st.cls}`}>{st.label}</span>}
+      {r.canDecide && r.status === "PENDING" ? <Decide id={r.id} /> : <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${st.cls}`}>{st.label}</span>}
     </li>
   );
 }
@@ -63,27 +63,26 @@ function Row({ r, admin }: { r: Req; admin: boolean }) {
 export default function ApprovalsPage() {
   const data = useLoader("adminApprovals");
   if (!data) return <PageLoading />;
-  const { me, pending, decided } = data;
-  const admin = me.role === "ADMIN";
+  const { pending, decided, approver } = data;
 
   return (
     <>
       <Meta admin title="Approvals" />
       <PageHeader
         title="Approvals"
-        subtitle={admin ? "Delete requests from staff. Nothing is deleted until you approve it." : "Your delete requests. An admin approves or rejects each one."}
+        subtitle={approver ? "Delete requests from the team. Nothing is deleted until it is approved." : "Your delete requests. An admin approves or rejects each one."}
       />
       <div className="space-y-6">
         <Panel title={`Waiting · ${pending.length}`}>
           {pending.length ? (
-            <ul className="divide-y divide-ink-100">{pending.map((r) => <Row key={r.id} r={r} admin={admin} />)}</ul>
+            <ul className="divide-y divide-ink-100">{pending.map((r) => <Row key={r.id} r={r} />)}</ul>
           ) : (
-            <EmptyState title="Nothing waiting" text={admin ? "Delete requests from staff will appear here." : "You have no delete requests waiting."} />
+            <EmptyState title="Nothing waiting" text={approver ? "Delete requests from staff will appear here." : "You have no delete requests waiting."} />
           )}
         </Panel>
         {decided.length > 0 && (
           <Panel title="Recently decided">
-            <ul className="divide-y divide-ink-100">{decided.map((r) => <Row key={r.id} r={r} admin={false} />)}</ul>
+            <ul className="divide-y divide-ink-100">{decided.map((r) => <Row key={r.id} r={r} />)}</ul>
           </Panel>
         )}
       </div>

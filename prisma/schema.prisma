@@ -23,36 +23,36 @@ model User {
 }
 
 model Car {
-  id            String     @id @default(cuid())
-  slug          String     @unique
-  brand         String
-  model         String
-  variant       String?
-  year          Int?
-  price         Int // in INR
-  oldPrice      Int? // optional "was" price, shown struck through when higher than price
-  kmDriven      Int?
-  fuel          String // Petrol | Diesel | CNG | Electric | Hybrid
-  transmission  String // Manual | Automatic
-  bodyType      String? // SUV | Sedan | Hatchback | MUV | Luxury | Coupe
-  owners        Int        @default(1)
-  color         String?
-  regState      String? // e.g. MH-31
-  insurance     String?
-  description   String?
-  features      String? // comma or newline separated
-  status        String     @default("AVAILABLE") // AVAILABLE | BOOKED | SOLD | HIDDEN
-  featured      Boolean    @default(false)
-  featuredRank  Int? // order in the homepage Featured slider (admin Placement page); null = after ranked ones
-  pinRank       Int? // pinned to the top of the catalogue in this order; null = not pinned
-  soldAt        DateTime?
-  views         Int        @default(0)
-  images        CarImage[]
-  enquiries     Enquiry[]
-  requirements  Requirement[]
-  ads           Ad[]
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  brand        String
+  model        String
+  variant      String?
+  year         Int?
+  price        Int // in INR
+  oldPrice     Int? // optional "was" price, shown struck through when higher than price
+  kmDriven     Int?
+  fuel         String // Petrol | Diesel | CNG | Electric | Hybrid
+  transmission String // Manual | Automatic
+  bodyType     String? // SUV | Sedan | Hatchback | MUV | Luxury | Coupe
+  owners       Int           @default(1)
+  color        String?
+  regState     String? // e.g. MH-31
+  insurance    String?
+  description  String?
+  features     String? // comma or newline separated
+  status       String        @default("AVAILABLE") // AVAILABLE | BOOKED | SOLD | HIDDEN
+  featured     Boolean       @default(false)
+  featuredRank Int? // order in the homepage Featured slider (admin Placement page); null = after ranked ones
+  pinRank      Int? // pinned to the top of the catalogue in this order; null = not pinned
+  soldAt       DateTime?
+  views        Int           @default(0)
+  images       CarImage[]
+  enquiries    Enquiry[]
+  requirements Requirement[]
+  ads          Ad[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@index([status, featured])
   @@index([brand])
@@ -74,31 +74,33 @@ model CarImage {
 }
 
 model Enquiry {
-  id         String   @id @default(cuid())
-  type       String   @default("BUY") // BUY | SELL | CONTACT
-  name       String
-  phone      String
-  email      String?
-  city       String?
-  message    String?
-  carId      String?
-  car        Car?     @relation(fields: [carId], references: [id], onDelete: SetNull)
-  carLabel   String? // snapshot of car title (survives car deletion)
+  id           String     @id @default(cuid())
+  type         String     @default("BUY") // BUY | SELL | CONTACT
+  name         String
+  phone        String
+  email        String?
+  city         String?
+  message      String?
+  carId        String?
+  car          Car?       @relation(fields: [carId], references: [id], onDelete: SetNull)
+  carLabel     String? // snapshot of car title (survives car deletion)
   // Sell-car details
-  sellBrand  String?
-  sellModel  String?
-  sellYear   Int?
-  sellKm     Int?
-  status     String   @default("NEW") // NEW | CONTACTED | VISIT | CLOSED | LOST
-  notes      String?
-  source     String? // page path
-  ipHash     String?
-  followUps  FollowUp[]
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  sellBrand    String?
+  sellModel    String?
+  sellYear     Int?
+  sellKm       Int?
+  status       String     @default("NEW") // NEW | CONTACTED | VISIT | CLOSED | LOST
+  notes        String?
+  assignedToId String? // team member who handles it (User.id); staff with "own" scope see only theirs
+  source       String? // page path
+  ipHash       String?
+  followUps    FollowUp[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   @@index([status, createdAt])
   @@index([type])
+  @@index([assignedToId])
 }
 
 model Setting {
@@ -145,27 +147,31 @@ model Requirement {
   matchedCarId String?
   matchedCar   Car?      @relation(fields: [matchedCarId], references: [id], onDelete: SetNull)
   fulfilledAt  DateTime?
+  createdById  String? // team member who added it (User.id)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   @@index([status, createdAt])
+  @@index([createdById])
 }
 
 model FollowUp {
-  id        String    @id @default(cuid())
-  name      String
-  phone     String
-  topic     String?
-  notes     String?
-  dueAt     DateTime
-  status    String    @default("PENDING") // PENDING | DONE
-  doneAt    DateTime?
-  enquiryId String?
-  enquiry   Enquiry?  @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id          String    @id @default(cuid())
+  name        String
+  phone       String
+  topic       String?
+  notes       String?
+  dueAt       DateTime
+  status      String    @default("PENDING") // PENDING | DONE
+  doneAt      DateTime?
+  enquiryId   String?
+  enquiry     Enquiry?  @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  createdById String? // team member who added it (User.id)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([status, dueAt])
+  @@index([createdById])
 }
 
 /// Promotional banners managed from Admin → Ads.

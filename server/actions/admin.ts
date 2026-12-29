@@ -4,7 +4,8 @@ import { redirect } from "../ctx";
 import { z } from "zod";
 import { db } from "../lib/db";
 import { assertCan, assertUser, audit, authConfigured, createSession, destroySession, getSessionUser, type SessionUser } from "../lib/auth";
-import { PRESETS, can, sanitizePermissions, sectionLabel } from "@/lib/permissions";
+import { PRESETS, can, isScoped, ownOnly, sanitizePermissions, sectionLabel } from "@/lib/permissions";
+import { assertInScope } from "../lib/scope";
 import { rateLimit } from "../lib/rate-limit";
 import { clientIp, hashIp } from "../lib/request";
 import { carSchema, firstError, passwordSchema, settingsSchema } from "@/lib/validation";
@@ -228,6 +229,7 @@ export async function deleteCar(id: string) {
 
 export async function updateLead(id: string, data: { status?: string; notes?: string }) {
   const user = await assertCan("leads", "edit");
+  await assertInScope(user, "leads", id);
   const prisma = await db();
   const patch: { status?: string; notes?: string } = {};
   if (data.status) {
@@ -241,6 +243,22 @@ export async function updateLead(id: string, data: { status?: string; notes?: st
 
 export async function deleteLead(id: string) {
   return deleteOrRequest("leads", id);
+}
+
+/** Give an enquiry to a team member (null = nobody). Needs enquiry edit access over all enquiries. */
+export async function assignLead(id: string, userId: string | null) {
+  const user = await assertCan("leads", "edit");
+  if (ownOnly(user, "leads")) throw new Error("FORBIDDEN");
+  const prisma = await db();
+  let name = "nobody";
+  if (userId) {
+    const to = await prisma.user.findFirst({ where: { id: String(userId), active: true }, select: { id: true, name: true } });
+    if (!to) throw new Error("FORBIDDEN");
+    name = to.name;
+  }
+  await prisma.enquiry.update({ where: { id: String(id) }, data: { assignedToId: userId ? String(userId) : null } });
+  await audit(user, "lead.assign", `${id} → ${name}`);
+  return { ok: true };
 }
 
 /* ───────────── SETTINGS ───────────── */
@@ -404,7 +422,7 @@ export async function createRequirement(_prev: ActionResult, form: FormData): Pr
   const parsed = requirementSchema.safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: firstError(parsed.error).fieldErrors };
   const prisma = await db();
-  const req = await prisma.requirement.create({ data: parsed.data });
+  const req = await prisma.requirement.create({ data: { ...parsed.data, createdById: user.id } });
   await audit(user, "requirement.create", `${req.brand} ${req.model} for ${req.customerName}`);
   const car = await matchCarForRequirement(req.id);
   return {
@@ -420,6 +438,7 @@ const REQ_STATUSES = ["OPEN", "FULFILLED", "CANCELLED"] as const;
 
 export async function setRequirementStatus(id: string, status: string) {
   const user = await assertCan("requirements", "edit");
+  await assertInScope(user, "requirements", id);
   const prisma = await db();
   if (!(REQ_STATUSES as readonly string[]).includes(status)) throw new Error("Bad status");
   await prisma.requirement.update({
@@ -468,7 +487,7 @@ export async function createFollowUp(_prev: ActionResult, form: FormData): Promi
   const { enquiryId, ...rest } = parsed.data;
   const prisma = await db();
   const linked = enquiryId ? await prisma.enquiry.findUnique({ where: { id: enquiryId }, select: { id: true } }) : null;
-  const f = await prisma.followUp.create({ data: { ...rest, enquiryId: linked?.id ?? null } });
+  const f = await prisma.followUp.create({ data: { ...rest, enquiryId: linked?.id ?? null, createdById: user.id } });
   await audit(user, "followup.create", `${f.name} ${f.dueAt.toISOString()}`);
   return { ok: true, id: f.id, message: "Follow-up scheduled." };
 }
@@ -476,6 +495,7 @@ export async function createFollowUp(_prev: ActionResult, form: FormData): Promi
 /** Mark done; optionally log what happened and schedule the next call. */
 export async function completeFollowUp(id: string, opts: { notes?: string; nextDueAt?: string } = {}) {
   const user = await assertCan("followUps", "edit");
+  await assertInScope(user, "followUps", id);
   const prisma = await db();
   const f = await prisma.followUp.findUniqueOrThrow({ where: { id } });
   const notes = opts.notes?.trim().slice(0, 1000);
@@ -486,7 +506,7 @@ export async function completeFollowUp(id: string, opts: { notes?: string; nextD
   const next = opts.nextDueAt ? new Date(opts.nextDueAt) : null;
   if (next && !Number.isNaN(next.getTime())) {
     await prisma.followUp.create({
-      data: { name: f.name, phone: f.phone, topic: f.topic, enquiryId: f.enquiryId, dueAt: next, notes: notes ? `Last call: ${notes}` : null },
+      data: { name: f.name, phone: f.phone, topic: f.topic, enquiryId: f.enquiryId, createdById: f.createdById ?? user.id, dueAt: next, notes: notes ? `Last call: ${notes}` : null },
     });
   }
   await audit(user, "followup.done", id);
@@ -494,6 +514,7 @@ export async function completeFollowUp(id: string, opts: { notes?: string; nextD
 
 export async function rescheduleFollowUp(id: string, dueAt: string) {
   const user = await assertCan("followUps", "edit");
+  await assertInScope(user, "followUps", id);
   const prisma = await db();
   const d = new Date(dueAt);
   if (Number.isNaN(d.getTime())) throw new Error("Bad date");
@@ -736,6 +757,7 @@ const DELETERS: Record<DeleteSection, { label: (id: string) => Promise<string | 
 /** Deletes at once, or (when this staff member's deletes need approval) files a request for an admin. */
 async function deleteOrRequest(section: DeleteSection, id: string): Promise<DeleteResult> {
   const user = await assertCan(section, "delete");
+  if (isScoped(section)) await assertInScope(user, section, String(id));
   if (!user.perms[section].approval) {
     await DELETERS[section].run(String(id), user, "");
     return { ok: true };
@@ -749,15 +771,20 @@ async function deleteOrRequest(section: DeleteSection, id: string): Promise<Dele
     data: { section, targetId: String(id), label: label.slice(0, 200), requestedById: user.id, requestedByName: user.name, requestedByEmail: user.email },
   });
   await audit(user, "approval.request", `${sectionLabel(section)}: ${label}`);
-  return { ok: true, pending: true, message: "Delete request sent. It will be deleted when an admin approves it (Approvals page)." };
+  return { ok: true, pending: true, message: "Delete request sent. It will be deleted when an admin or manager approves it (Approvals page)." };
 }
 
-/** Admin: approve (the delete happens now) or reject a staff member's delete request. */
+/** Admins, and staff with Approve on that section: approve (the delete happens now) or reject someone else's delete request. */
 export async function decideApproval(id: string, approve: boolean): Promise<DeleteResult> {
-  const me = await assertUser("ADMIN");
+  const me = await assertUser();
   const prisma = await db();
   const r = await prisma.approvalRequest.findUnique({ where: { id: String(id) } });
   if (!r) throw new Error("Request not found");
+  if (me.role !== "ADMIN") {
+    // Not their section, or their own request: an approver must be someone else.
+    if (!(r.section in me.perms) || !can(me.perms, r.section as DeleteSection, "approve") || r.requestedById === me.id) throw new Error("FORBIDDEN");
+    if (isScoped(r.section)) await assertInScope(me, r.section, r.targetId);
+  }
   const decided = { status: approve ? "APPROVED" : "REJECTED", decidedByEmail: me.email, decidedAt: new Date() };
   // Claim it first, so two admins clicking at once cannot both act on it.
   const { count } = await prisma.approvalRequest.updateMany({ where: { id: r.id, status: "PENDING" }, data: decided });

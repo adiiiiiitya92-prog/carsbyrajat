@@ -9,13 +9,15 @@ import { LEAD_STATUSES, LEAD_TYPES } from "@/lib/constants";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
 import { LeadRow } from "@/components/admin/LeadRow";
 import { DownloadIcon, SearchIcon } from "@/components/icons";
+import { usePerms } from "@/components/admin/AdminUser";
 
 export default function LeadsPage() {
   const [params] = useSearchParams();
   const sp = Object.fromEntries(params) as Record<string, string | undefined>;
   const data = useLoader("adminLeads", sp);
+  const canExport = usePerms().can("leads", "export");
   if (!data) return <PageLoading />;
-  const { user, PER, status, type, q, car, page, leads, total, counts, carInfo } = data;
+  const { PER, status, type, q, car, page, leads, total, counts, carInfo, names, assignees, ownOnly } = data;
   const carLabel = carInfo ? carTitle(carInfo) : null;
   const countOf = (s?: string) => (s ? counts.find((c) => c.status === s)?._count._all ?? 0 : counts.reduce((a, c) => a + c._count._all, 0));
   const pages = Math.max(1, Math.ceil(total / PER));
@@ -31,11 +33,17 @@ export default function LeadsPage() {
       <Meta admin title="Enquiries" />
       <PageHeader
         title={carLabel ? `Enquiries for ${carLabel}` : "Enquiries"}
-        subtitle={carLabel ? `${total} enquiries received for this car.` : "Every enquiry from the website. Call back, update the status and keep notes."}
+        subtitle={
+          carLabel
+            ? `${total} enquiries received for this car.`
+            : ownOnly
+              ? "Enquiries assigned to you. Call back, update the status and keep notes."
+              : "Every enquiry from the website. Call back, update the status and keep notes."
+        }
         action={
           <span className="flex items-center gap-2">
             {carLabel && <Link href="/admin/leads" className="btn-outline">← All enquiries</Link>}
-            <a href={exportHref} className="btn-outline"><DownloadIcon size={18} /> Export CSV</a>
+            {canExport && <a href={exportHref} className="btn-outline"><DownloadIcon size={18} /> Export CSV</a>}
           </span>
         }
       />
@@ -82,10 +90,11 @@ export default function LeadsPage() {
               <LeadRow
                 key={l.id}
                 defaultOpen={sp.open === l.id}
+                assign={{ assignees: assignees ?? [], names: names ?? {} }}
                 lead={{
                   id: l.id, type: l.type, name: l.name, phone: l.phone, email: l.email, city: l.city, message: l.message,
                   carLabel: l.carLabel, carSlug: l.car?.slug ?? null, sellBrand: l.sellBrand, sellModel: l.sellModel, sellYear: l.sellYear,
-                  sellKm: l.sellKm, status: l.status, notes: l.notes, source: l.source, createdAt: l.createdAt.toISOString(),
+                  sellKm: l.sellKm, status: l.status, notes: l.notes, source: l.source, createdAt: l.createdAt.toISOString(), assignedToId: l.assignedToId,
                 }}
               />
             ))}

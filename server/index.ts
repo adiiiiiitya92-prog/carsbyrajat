@@ -5,6 +5,7 @@ import { z } from "zod";
 import { NotFoundSignal, RedirectSignal, runWithCtx } from "./ctx";
 import { db } from "./lib/db";
 import { AuthError, audit, getSessionUser } from "./lib/auth";
+import { leadScope } from "./lib/scope";
 import { rateLimit } from "./lib/rate-limit";
 import { clientIp, hashIp } from "./lib/request";
 import { PUBLIC_STATUSES, getCarBySlug } from "./lib/cars";
@@ -218,9 +219,9 @@ app.get("/api/admin/leads-export", h(async (req, res) => {
   noStore(res);
   const user = await getSessionUser();
   if (!user) return res.status(401).send("Please sign in to the admin first.");
-  if (!user.perms.leads.view) return res.status(403).send("You do not have permission to see enquiries.");
+  if (!user.perms.leads.export) return res.status(403).send("You do not have permission to export enquiries.");
   const sp = query(req);
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = { ...leadScope(user) };
   if (sp.status && (LEAD_STATUSES as readonly string[]).includes(sp.status)) where.status = sp.status;
   if (sp.type && (LEAD_TYPES as readonly string[]).includes(sp.type)) where.type = sp.type;
   if (sp.car && /^[a-z0-9]{10,40}$/i.test(sp.car)) where.carId = sp.car;
@@ -236,6 +237,24 @@ app.get("/api/admin/leads-export", h(async (req, res) => {
   await audit(user, "leads.export", `${rows.length} rows`);
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="enquiries-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send("\uFEFF" + [header.map(cell).join(","), ...lines].join("\r\n"));
+}));
+
+app.get("/api/admin/cars-export", h(async (_req, res) => {
+  noStore(res);
+  const user = await getSessionUser();
+  if (!user) return res.status(401).send("Please sign in to the admin first.");
+  if (!user.perms.cars.export) return res.status(403).send("You do not have permission to export cars.");
+  const rows = await (await db()).car.findMany({ orderBy: { createdAt: "desc" }, take: 20000, include: { _count: { select: { enquiries: true, images: true } } } });
+  const header = ["Added", "Status", "Brand", "Model", "Variant", "Year", "Price", "Old price", "KM", "Fuel", "Transmission", "Body", "Owners", "Colour", "Reg", "Insurance", "Featured", "Views", "Enquiries", "Photos", "Sold on", "Link"];
+  const lines = rows.map((c) =>
+    [c.createdAt.toISOString(), c.status, c.brand, c.model, c.variant, c.year, c.price, c.oldPrice, c.kmDriven, c.fuel, c.transmission, c.bodyType, c.owners, c.color, c.regState, c.insurance, c.featured ? "Yes" : "", c.views, c._count.enquiries, c._count.images, c.soldAt?.toISOString(), `${SITE_URL}/cars/${c.slug}`]
+      .map(cell)
+      .join(",")
+  );
+  await audit(user, "cars.export", `${rows.length} rows`);
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="cars-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send("\uFEFF" + [header.map(cell).join(","), ...lines].join("\r\n"));
 }));
 

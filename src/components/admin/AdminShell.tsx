@@ -126,5 +126,5 @@ export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, pen
 
 /** Staff whose deletes need approval see the Approvals page (their own requests). */
 function hasApproval(user: SessionUser) {
-  return Object.values(user.perms ?? {}).some((p) => p.approval);
+  return Object.values(user.perms ?? {}).some((p) => p.approval || p.approve);
 }

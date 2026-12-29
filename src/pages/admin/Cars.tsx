@@ -8,7 +8,8 @@ import { CAR_STATUSES } from "@/lib/constants";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
 import { CarRowActions } from "@/components/admin/CarRowActions";
 import { usePerms } from "@/components/admin/AdminUser";
-import { PlusIcon, SearchIcon, CarIcon } from "@/components/icons";
+import { PlusIcon, SearchIcon, CarIcon, DownloadIcon } from "@/components/icons";
+import { apiUrl } from "@/lib/api";
 
 export default function AdminCars() {
   const [params] = useSearchParams();
@@ -34,7 +35,14 @@ export default function AdminCars() {
       <PageHeader
         title="Cars"
         subtitle="Add, edit and manage every car on your website."
-        action={canCreate ? <Link href="/admin/cars/new" className="btn-dark"><PlusIcon size={18} /> Add car</Link> : undefined}
+        action={
+          canCreate || can("cars", "export") ? (
+            <span className="flex items-center gap-2">
+              {can("cars", "export") && <a href={apiUrl("/api/admin/cars-export")} className="btn-outline"><DownloadIcon size={18} /> Export CSV</a>}
+              {canCreate && <Link href="/admin/cars/new" className="btn-dark"><PlusIcon size={18} /> Add car</Link>}
+            </span>
+          ) : undefined
+        }
       />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

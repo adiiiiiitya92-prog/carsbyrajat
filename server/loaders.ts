@@ -17,7 +17,15 @@ import { boostedThisWeek, readRotation } from "./lib/placement";
 import { istDayBounds } from "@/lib/followups";
 import { carTitle, formatPrice, imageUrl } from "@/lib/format";
 import { CAR_STATUSES, LEAD_STATUSES, LEAD_TYPES } from "@/lib/constants";
-import { resolvePermissions } from "@/lib/permissions";
+import { approvableSections, ownOnly, resolvePermissions } from "@/lib/permissions";
+import { followUpScope, leadScope, requirementScope } from "./lib/scope";
+
+/** Who sees which approval requests: admins all; others their own plus those they may decide. */
+function approvalWhere(u: { id: string; role: string; perms: import("@/lib/permissions").Permissions }): Prisma.ApprovalRequestWhereInput {
+  if (u.role === "ADMIN") return {};
+  const sections = approvableSections(u);
+  return sections.length ? { OR: [{ requestedById: u.id }, { section: { in: sections }, requestedById: { not: u.id } }] } : { requestedById: u.id };
+}
 
 export type Query = Record<string, string | undefined>;
 
@@ -95,10 +103,10 @@ export const loaders = {
     const prisma = await db();
     const p = user.perms;
     const [newLeads, openRequirements, dueFollowUps, pendingApprovals] = await Promise.all([
-      p.leads.view ? prisma.enquiry.count({ where: { status: "NEW" } }) : 0,
-      p.requirements.view ? prisma.requirement.count({ where: { status: "OPEN" } }) : 0,
-      p.followUps.view ? prisma.followUp.count({ where: { status: "PENDING", dueAt: { lt: istDayBounds().end } } }) : 0,
-      prisma.approvalRequest.count({ where: { status: "PENDING", ...(user.role === "ADMIN" ? {} : { requestedById: user.id }) } }),
+      p.leads.view ? prisma.enquiry.count({ where: { status: "NEW", ...leadScope(user) } }) : 0,
+      p.requirements.view ? prisma.requirement.count({ where: { status: "OPEN", ...requirementScope(user) } }) : 0,
+      p.followUps.view ? prisma.followUp.count({ where: { AND: [{ status: "PENDING", dueAt: { lt: istDayBounds().end } }, followUpScope(user)] } }) : 0,
+      prisma.approvalRequest.count({ where: { AND: [{ status: "PENDING" }, approvalWhere(user)] } }),
     ]);
     return { user, newLeads, openRequirements, dueFollowUps, pendingApprovals };
   },
@@ -244,10 +252,11 @@ export const loaders = {
   },
 
   adminRequirements: async (sp: Query) => {
-    await requireCan("requirements", "view");
+    const user = await requireCan("requirements", "view");
+    const scope = requirementScope(user);
     const tab = (["OPEN", "FULFILLED", "CANCELLED", "ALL"] as const).find((t) => t === sp.status) ?? "OPEN";
     const q = (sp.q || "").slice(0, 60).trim();
-    const where: Prisma.RequirementWhereInput = {};
+    const where: Prisma.RequirementWhereInput = { ...scope };
     if (tab !== "ALL") where.status = tab;
     if (q) where.OR = [{ customerName: { contains: q, mode: "insensitive" } }, { brand: { contains: q, mode: "insensitive" } }, { model: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q, mode: "insensitive" } }];
     const prisma = await db();
@@ -258,7 +267,7 @@ export const loaders = {
         take: 200,
         include: { matchedCar: { select: { id: true, slug: true, year: true, brand: true, model: true, variant: true, price: true } } },
       }),
-      prisma.requirement.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.requirement.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
       prisma.car.findMany({ select: { brand: true, model: true }, distinct: ["brand", "model"] }),
     ]);
     return { tab, q, items, counts, stock };
@@ -292,23 +301,30 @@ export const loaders = {
     const q = (sp.q || "").slice(0, 60).trim();
     const car = sp.car && /^[a-z0-9]{10,40}$/i.test(sp.car) ? sp.car : undefined;
     const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
-    const where: Prisma.EnquiryWhereInput = {};
+    const scope = leadScope(user);
+    const where: Prisma.EnquiryWhereInput = { ...scope };
     if (status) where.status = status;
     if (type) where.type = type;
     if (car) where.carId = car;
     if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q, mode: "insensitive" } }, { carLabel: { contains: q, mode: "insensitive" } }, { sellModel: { contains: q, mode: "insensitive" } }];
     const prisma = await db();
-    const [leads, total, counts, carInfo] = await Promise.all([
+    // Who can be picked in "Assigned to": only for people who see every enquiry and may edit.
+    const canAssign = user.perms.leads.edit && !ownOnly(user, "leads");
+    const [leads, total, counts, carInfo, team] = await Promise.all([
       prisma.enquiry.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER, take: PER, include: { car: { select: { slug: true } } } }),
       prisma.enquiry.count({ where }),
-      prisma.enquiry.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.enquiry.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
       car ? prisma.car.findUnique({ where: { id: car }, select: { brand: true, model: true, variant: true, year: true } }) : null,
+      prisma.user.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
     ]);
-    return { user, PER, status, type, q, car, page, leads, total, counts, carInfo };
+    const names = Object.fromEntries(team.map((t) => [t.id, t.name]));
+    const assignees = canAssign ? team.filter((t) => t.active).map(({ id, name }) => ({ id, name })) : [];
+    return { user, PER, status, type, q, car, page, leads, total, counts, carInfo, names, assignees, canAssign, ownOnly: ownOnly(user, "leads") };
   },
 
   adminFollowUps: async (sp: Query) => {
-    await requireCan("followUps", "view");
+    const user = await requireCan("followUps", "view");
+    const scope = followUpScope(user);
     const tab = (["DUE", "UPCOMING", "DONE", "ALL"] as const).find((t) => t === sp.tab) ?? "DUE";
     const q = (sp.q || "").slice(0, 60).trim();
     const { start, end } = istDayBounds();
@@ -318,29 +334,32 @@ export const loaders = {
       DONE: { status: "DONE" },
       ALL: {},
     };
-    const where: Prisma.FollowUpWhereInput = { ...byTab[tab] };
+    const where: Prisma.FollowUpWhereInput = { AND: [scope, byTab[tab]] };
     if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "") || q, mode: "insensitive" } }, { topic: { contains: q, mode: "insensitive" } }];
+    const inScope = (w: Prisma.FollowUpWhereInput): Prisma.FollowUpWhereInput => ({ AND: [scope, w] });
     const prisma = await db();
     const [items, overdue, today, upcoming, done] = await Promise.all([
       prisma.followUp.findMany({ where, orderBy: tab === "DONE" ? { doneAt: "desc" } : { dueAt: "asc" }, take: 300 }),
-      prisma.followUp.count({ where: { status: "PENDING", dueAt: { lt: start } } }),
-      prisma.followUp.count({ where: { status: "PENDING", dueAt: { gte: start, lt: end } } }),
-      prisma.followUp.count({ where: byTab.UPCOMING }),
-      prisma.followUp.count({ where: byTab.DONE }),
+      prisma.followUp.count({ where: inScope({ status: "PENDING", dueAt: { lt: start } }) }),
+      prisma.followUp.count({ where: inScope({ status: "PENDING", dueAt: { gte: start, lt: end } }) }),
+      prisma.followUp.count({ where: inScope(byTab.UPCOMING) }),
+      prisma.followUp.count({ where: inScope(byTab.DONE) }),
     ]);
     return { tab, q, start, end, items, overdue, today, upcoming, done };
   },
 
-  /** Admins: every request to decide. Staff: their own requests. */
+  /** Admins: every request to decide. Staff: their own requests, plus others' in sections where they have Approve. */
   adminApprovals: async () => {
     const me = await requireUser();
     const prisma = await db();
-    const mine = me.role === "ADMIN" ? {} : { requestedById: me.id };
+    const visible = approvalWhere(me);
+    const approvable = new Set<string>(approvableSections(me));
     const [pending, decided] = await Promise.all([
-      prisma.approvalRequest.findMany({ where: { status: "PENDING", ...mine }, orderBy: { createdAt: "asc" }, take: 200 }),
-      prisma.approvalRequest.findMany({ where: { status: { not: "PENDING" }, ...mine }, orderBy: { decidedAt: "desc" }, take: 50 }),
+      prisma.approvalRequest.findMany({ where: { AND: [{ status: "PENDING" }, visible] }, orderBy: { createdAt: "asc" }, take: 200 }),
+      prisma.approvalRequest.findMany({ where: { AND: [{ status: { not: "PENDING" } }, visible] }, orderBy: { decidedAt: "desc" }, take: 50 }),
     ]);
-    return { me, pending, decided };
+    const canDecide = (r: { section: string; requestedById: string }) => me.role === "ADMIN" || (approvable.has(r.section) && r.requestedById !== me.id);
+    return { me, pending: pending.map((r) => ({ ...r, canDecide: canDecide(r) })), decided, approver: me.role === "ADMIN" || approvable.size > 0 };
   },
 };
 
