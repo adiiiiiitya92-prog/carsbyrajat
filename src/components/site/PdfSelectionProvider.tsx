@@ -134,9 +134,12 @@ function toPdfData(c: SelectedPdfCar): PdfCarData {
 export function PdfSelectionProvider({
   children,
   dealer,
+  dockLow,
 }: {
   children: ReactNode;
   dealer: PdfDealerInfo;
+  /** No bottom Call / WhatsApp bar on this page, so the dock sits at the bottom edge. */
+  dockLow?: boolean;
 }) {
   const [selectedCars, setSelectedCars] = useState<SelectedPdfCar[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -345,7 +348,7 @@ export function PdfSelectionProvider({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 380, damping: 30 }}
-            className="fixed bottom-[72px] lg:bottom-6 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2"
+            className={`fixed ${dockLow ? "bottom-3" : "bottom-[72px]"} lg:bottom-6 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2`}
           >
             <AnimatePresence>
               {listExpanded && (

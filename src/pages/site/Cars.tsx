@@ -23,6 +23,9 @@ function CarsMeta({ f }: { f: CarFilters }) {
   return <Meta title={title} description={`Browse ${bits ? bits + " " : ""}second-hand cars for sale at Cars By Rajat, Nagpur. Inspected cars, transparent prices, easy finance and RC transfer.`} canonical="/cars" noindex={filtered} />;
 }
 
+/** One car per swipe on phones, with the next one peeking in. */
+const SLIDE = "w-[86vw] max-w-[380px] shrink-0 snap-start sm:w-auto sm:max-w-none";
+
 /** Budget sliders show two cards per screen on phones; photo `sizes` must match those widths. */
 const TWO_UP_ITEM = "w-[44vw] max-w-[300px] sm:w-[290px]";
 const TWO_UP_SIZES = "(min-width: 640px) 290px, (min-resolution: 2.5dppx) 30vw, 44vw";
@@ -70,41 +73,47 @@ export default function CarsPage() {
   return (
     <>
       <CarsMeta f={f} />
-      <section className="border-b border-ink-100 bg-gradient-to-b from-ink-50 to-white">
-        <div className="container-x py-4 sm:py-8">
-          <nav aria-label="Breadcrumb" className="text-sm text-ink-500">
-            <Link href="/" className="hover:text-ink-900">Home</Link> <span aria-hidden>/</span> <span className="text-ink-900">Buy Cars</span>
-          </nav>
-          <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink-900 sm:text-4xl">
-            {f.model ? `Used ${f.brand ? `${f.brand} ` : ""}${f.model} cars` : "Pre-owned cars for sale"}
-          </h1>
-        </div>
-      </section>
+      {/* Kept for search engines and screen readers; the page opens straight on the search and cars. */}
+      <h1 className="sr-only">{f.model ? `Used ${f.brand ? `${f.brand} ` : ""}${f.model} cars` : "Pre-owned cars for sale in Nagpur"}</h1>
 
-      <div className="container-x pb-28 pt-0 lg:pb-10 lg:pt-8">
+      <div className="container-x pb-6 pt-0 lg:pb-10 lg:pt-8">
         <div className="min-w-0">
           <CatalogueToolbar f={f} available={available} />
           {cars.length > 0 ? (
             <>
-              <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
+              {/* Phones: swipe sideways from car to car. Larger screens: a grid. */}
+              <ul
+                aria-label="Cars"
+                className="-mx-4 mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 scrollbar-none sm:mx-0 sm:mt-4 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 2xl:grid-cols-4"
+              >
                 {cars.map((car, idx) => {
                   const ad = adAfter(idx);
                   return (
                     <Fragment key={car.id}>
-                      <li>
+                      <li className={SLIDE}>
                         <CarCard car={car} priority={idx < 2} whatsapp={s.whatsapp} />
                       </li>
                       {ad && (
-                        <li>
+                        <li className={SLIDE}>
                           <AdCard ad={ad} />
                         </li>
                       )}
                     </Fragment>
                   );
                 })}
+                {page < pages && (
+                  <li className={`${SLIDE} sm:hidden`}>
+                    <Link href={pageHref(page + 1)} className="flex h-full min-h-64 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-ink-300 bg-ink-50 p-6 text-center font-semibold text-ink-900">
+                      <span className="text-3xl" aria-hidden>→</span>
+                      More cars
+                      <span className="text-xs font-normal text-ink-500">Page {page + 1} of {pages}</span>
+                    </Link>
+                  </li>
+                )}
               </ul>
+              {cars.length > 1 && <p className="mt-1 text-center text-xs text-ink-400 sm:hidden">Swipe to see more cars →</p>}
               {pages > 1 && (
-                <nav aria-label="Pagination" className="mt-10 flex flex-wrap items-center justify-center gap-2">
+                <nav aria-label="Pagination" className="mt-6 flex flex-wrap sm:mt-10 items-center justify-center gap-2">
                   {page > 1 && <Link href={pageHref(page - 1)} className="btn-outline !py-2" rel="prev">← Prev</Link>}
                   {Array.from({ length: pages }, (_, i) => i + 1)
                     .filter((p) => p === 1 || p === pages || Math.abs(p - page) <= 1)
@@ -137,7 +146,7 @@ export default function CarsPage() {
               </div>
             </div>
           )}
-          <p className="mt-10 text-xs text-ink-400">*EMI is indicative (9.5% p.a., 60 months, 80% funding). Final terms depend on the lender.</p>
+          <p className="mt-6 text-xs text-ink-400 sm:mt-10">*EMI is indicative (9.5% p.a., 60 months, 80% funding). Final terms depend on the lender.</p>
         </div>
       </div>
     </>

@@ -1,12 +1,10 @@
-import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import type { CarFilters } from "@/lib/filters";
 import { HOME_BUDGETS } from "@/lib/constants";
 import { budgetLabel } from "@/lib/format";
-import { CheckIcon, CloseIcon, SearchIcon } from "@/components/icons";
-import { usePdfSelection } from "./PdfSelectionProvider";
+import { CloseIcon, SearchIcon } from "@/components/icons";
 
 type Key = Exclude<keyof CarFilters, "page">;
 
@@ -27,60 +25,11 @@ function buildHref(f: CarFilters, patch: Partial<Record<Key, string | undefined>
   return `/cars${p.size ? `?${p}` : ""}`;
 }
 
-function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end bg-ink-950/55 backdrop-blur-sm lg:hidden"
-          onClick={(e) => e.target === e.currentTarget && onClose()}
-        >
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 380, damping: 36 }}
-            className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3"
-          >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink-200" />
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-ink-900">{title}</h2>
-              <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full text-ink-500 hover:bg-ink-50">
-                <CloseIcon size={20} />
-              </button>
-            </div>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
 /** Catalogue header: search box, budget chips side by side, and sort. */
 export function CatalogueToolbar({ f, available }: { f: CarFilters; available: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [sortOpen, setSortOpen] = useState(false);
   const [q, setQ] = useState(f.q ?? "");
-  const { selectionMode } = usePdfSelection();
   useEffect(() => setQ(f.q ?? ""), [f.q]);
 
   const go = (patch: Partial<Record<Key, string | undefined>>) =>
@@ -111,7 +60,7 @@ export function CatalogueToolbar({ f, available }: { f: CarFilters; available: n
   return (
     <>
       <div
-        className={`sticky top-16 z-20 -mx-4 border-b border-ink-100 bg-white/95 px-4 py-3 backdrop-blur-md transition sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none ${
+        className={`pt-3 transition lg:pt-0 ${
           pending ? "opacity-70" : ""
         }`}
         aria-busy={pending}
@@ -159,7 +108,7 @@ export function CatalogueToolbar({ f, available }: { f: CarFilters; available: n
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="font-display text-base font-extrabold text-ink-900 sm:text-lg" aria-live="polite">
+          <p className="mr-auto font-display text-base font-extrabold text-ink-900 sm:text-lg" aria-live="polite">
             {available} {available === 1 ? "Car" : "Cars"} {f.q ? <>for “{f.q}”</> : "Available"}
           </p>
           {chips.map((c) => (
@@ -179,39 +128,15 @@ export function CatalogueToolbar({ f, available }: { f: CarFilters; available: n
               Clear all
             </Link>
           )}
+          <label className="lg:hidden">
+            <span className="sr-only">Sort</span>
+            <select value={sortValue} onChange={(e) => go({ sort: e.target.value || undefined })} className="h-9 rounded-full border border-ink-200 bg-white px-3 text-xs font-semibold text-ink-800">
+              {SORTS.map((s) => <option key={s.v} value={s.v}>{s.v ? s.l : "Sort: Recommended"}</option>)}
+            </select>
+          </label>
         </div>
       </div>
 
-      {/* Mobile Sort button; lifts above the PDF share dock while cars are selected */}
-      <div className={`fixed left-1/2 z-30 -translate-x-1/2 transition-[bottom] duration-300 lg:hidden ${selectionMode ? "bottom-[140px]" : "bottom-[76px]"}`}>
-        <button type="button" onClick={() => setSortOpen(true)} className="flex min-h-11 items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-6 text-sm font-bold text-white shadow-lift">
-          <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" /></svg>
-          Sort
-        </button>
-      </div>
-
-      <Sheet open={sortOpen} onClose={() => setSortOpen(false)} title="Sort by">
-        <ul className="divide-y divide-ink-100">
-          {SORTS.map((s) => {
-            const on = sortValue === s.v;
-            return (
-              <li key={s.v}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSortOpen(false);
-                    go({ sort: s.v || undefined });
-                  }}
-                  className={`flex min-h-12 w-full items-center justify-between text-left text-[15px] ${on ? "font-bold text-ink-900" : "text-ink-700"}`}
-                >
-                  {s.l}
-                  {on && <CheckIcon size={18} className="text-brand-600" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </Sheet>
     </>
   );
 }

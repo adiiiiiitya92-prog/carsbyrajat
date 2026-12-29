@@ -1,4 +1,4 @@
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { MobileActionBar } from "@/components/site/MobileActionBar";
@@ -16,6 +16,8 @@ const FALLBACK: SiteData = { settings: DEFAULT_SETTINGS, brands: [] };
 export default function SiteLayout() {
   // Shown with the default contact details until the saved ones arrive.
   const data = useLoader("site") ?? FALLBACK;
+  // The Buy Cars list has no bottom Call / WhatsApp bar on phones: more room for the cars.
+  const showBar = useLocation().pathname !== "/cars";
   const s = data.settings;
   const wa = waHref(s.whatsapp, "Hi Cars By Rajat, I'm interested in buying a car.");
   const jsonLd = {
@@ -33,6 +35,7 @@ export default function SiteLayout() {
   return (
     <SiteDataContext.Provider value={data}>
       <PdfSelectionProvider
+        dockLow={!showBar}
         dealer={{
           phone: s.phone,
           whatsapp: s.whatsapp,
@@ -41,7 +44,7 @@ export default function SiteLayout() {
         }}
       >
         <Header phone={s.phone} telHref={telHref(s.phone)} waHref={wa} />
-        <main id="main" className="pt-16 lg:pt-20 pb-20 lg:pb-0">
+        <main id="main" className={`pt-16 lg:pt-20 lg:pb-0 ${showBar ? "pb-20" : "pb-0"}`}>
           <MotionProvider>
             <PageBoundary>
               <Outlet />
@@ -49,7 +52,7 @@ export default function SiteLayout() {
           </MotionProvider>
         </main>
         <Footer />
-        <MobileActionBar tel={telHref(s.phone)} wa={wa} />
+        <MobileActionBar tel={telHref(s.phone)} wa={wa} hideBar={!showBar} />
         <ConsentAndAnalytics gaId={import.meta.env.VITE_GA_ID} />
         <JsonLd data={jsonLd} />
       </PdfSelectionProvider>
