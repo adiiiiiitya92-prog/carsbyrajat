@@ -8,12 +8,51 @@ import { PageHeader, Panel, Pill, EmptyState } from "@/components/admin/ui";
 import { LeadsChart } from "@/components/admin/LeadsChart";
 import { ArrowRight, CarIcon, EyeIcon, InboxIcon, RupeeIcon, PlusIcon } from "@/components/icons";
 import { LEAD_STATUSES } from "@/lib/constants";
+import type { LoaderData } from "@server/loaders";
+import { SECTIONS, userCan } from "@/lib/permissions";
+
+const SECTION_HREF: Record<string, string> = {
+  cars: "/admin/cars", placement: "/admin/placement", ads: "/admin/ads", leads: "/admin/leads",
+  requirements: "/admin/requirements", followUps: "/admin/follow-ups", settings: "/admin/settings", activity: "/admin/activity",
+};
+
+const DENIED = "You do not have access to that section. Ask an admin if you need it.";
 
 export default function Dashboard() {
   const [params] = useSearchParams();
-  const denied = params.get("denied");
+  const denied = !!params.get("denied");
   const data = useLoader("adminDashboard");
   if (!data) return <PageLoading />;
+  if (data.restricted) return <Welcome user={data.user} denied={denied} />;
+  return <FullDashboard data={data} denied={denied} />;
+}
+
+/** Staff without dashboard access: a greeting and the sections they can open. */
+function Welcome({ user, denied }: { user: LoaderData<"adminDashboard">["user"]; denied: boolean }) {
+  const links = SECTIONS.filter((s) => SECTION_HREF[s.key] && userCan(user, s.key, "view"));
+  return (
+    <>
+      <Meta admin title="Admin" />
+      {denied && <p role="alert" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{DENIED}</p>}
+      <PageHeader title={`Hello, ${user.name.split(" ")[0]}`} subtitle="Choose what you want to work on." />
+      {links.length ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {links.map((s) => (
+            <Link key={s.key} href={SECTION_HREF[s.key]} className="group rounded-2xl border border-ink-100 bg-white p-5 shadow-card transition hover:border-brand-300">
+              <p className="font-display text-lg font-bold text-ink-900">{s.label}</p>
+              <p className="mt-1 text-sm text-ink-500">{s.hint}</p>
+              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600">Open <ArrowRight size={16} /></span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <EmptyState title="No sections yet" text="An admin has not given you access to any section yet." />
+      )}
+    </>
+  );
+}
+
+function FullDashboard({ data, denied }: { data: Extract<LoaderData<"adminDashboard">, { restricted: false }>; denied: boolean }) {
   const { user, live, newLeads, leads30, leadsPrev30, soldMonth, soldValue, views, byStatus, recent, topCars, leadDates } = data;
   const now = new Date();
 
@@ -54,11 +93,11 @@ export default function Dashboard() {
   return (
     <>
       <Meta admin title="Dashboard" />
-      {denied && <p role="alert" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">That section is only available to admins.</p>}
+      {denied && <p role="alert" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{DENIED}</p>}
       <PageHeader
         title={`${greet}, ${user.name.split(" ")[0]}`}
         subtitle="Here's what's happening at Cars By Rajat."
-        action={<Link href="/admin/cars/new" className="btn-dark"><PlusIcon size={18} /> Add car</Link>}
+        action={userCan(user, "cars", "create") ? <Link href="/admin/cars/new" className="btn-dark"><PlusIcon size={18} /> Add car</Link> : undefined}
       />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">

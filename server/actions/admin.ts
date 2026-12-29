@@ -3,7 +3,8 @@ import { invalidate as revalidateTag } from "../cache";
 import { redirect } from "../ctx";
 import { z } from "zod";
 import { db } from "../lib/db";
-import { assertUser, audit, authConfigured, createSession, destroySession, getSessionUser } from "../lib/auth";
+import { assertCan, assertUser, audit, authConfigured, createSession, destroySession, getSessionUser, type SessionUser } from "../lib/auth";
+import { PRESETS, can, sanitizePermissions, sectionLabel } from "@/lib/permissions";
 import { rateLimit } from "../lib/rate-limit";
 import { clientIp, hashIp } from "../lib/request";
 import { carSchema, firstError, passwordSchema, settingsSchema } from "@/lib/validation";
@@ -17,6 +18,8 @@ import { AD_PLACEMENTS, isSafeAdHref } from "@/lib/adConfig";
 import { matchCarForRequirement, matchRequirementsForCar } from "../lib/requirements";
 
 export type ActionResult = { ok?: boolean; error?: string; fieldErrors?: Record<string, string>; id?: string; message?: string } | null;
+
+const NO_PERMISSION = "You do not have permission to do this. Ask an admin.";
 
 // Precomputed hash so timing is similar whether or not the email exists
 let dummyHash: string | null = null;
@@ -48,7 +51,7 @@ export async function login(_prev: ActionResult, form: FormData): Promise<Action
   }
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await createSession(user);
-  await audit({ id: user.id, email: user.email, name: user.name, role: user.role as "ADMIN" }, "login.success");
+  await audit({ id: user.id, email: user.email }, "login.success");
   redirect("/admin");
 }
 
@@ -77,7 +80,8 @@ const MAX_IMAGES = 30;
 /** Signed Cloudinary upload forms: the browser sends photos straight there (see lib/uploadPhotos.ts). */
 export async function getUploadTickets(count: number): Promise<{ url: string; tickets: UploadTicket[] } | { error: string }> {
   try {
-    await assertUser();
+    const u = await assertUser();
+    if (!(can(u.perms, "cars", "create") || can(u.perms, "cars", "edit") || can(u.perms, "ads", "create") || can(u.perms, "ads", "edit"))) return { error: NO_PERMISSION };
   } catch {
     return { error: "Your session has expired. Please sign in again." };
   }
@@ -109,6 +113,7 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
   }
 
   const id = String(form.get("id") || "") || undefined;
+  if (!can(user.perms, "cars", id ? "edit" : "create")) return { error: NO_PERMISSION };
   const parsed = carSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
   if (!parsed.success) {
     const e = firstError(parsed.error);
@@ -197,7 +202,7 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
 }
 
 export async function setCarStatus(id: string, status: string) {
-  const user = await assertUser();
+  const user = await assertCan("cars", "edit");
   const prisma = await db();
   if (!(CAR_STATUSES as readonly string[]).includes(status)) throw new Error("Bad status");
   await prisma.car.update({ where: { id }, data: { status, soldAt: status === "SOLD" ? new Date() : null } });
@@ -207,7 +212,7 @@ export async function setCarStatus(id: string, status: string) {
 }
 
 export async function toggleFeatured(id: string) {
-  const user = await assertUser();
+  const user = await assertCan("cars", "edit");
   const prisma = await db();
   const car = await prisma.car.findUniqueOrThrow({ where: { id }, select: { featured: true } });
   await prisma.car.update({ where: { id }, data: { featured: !car.featured } });
@@ -216,20 +221,13 @@ export async function toggleFeatured(id: string) {
 }
 
 export async function deleteCar(id: string) {
-  const user = await assertUser("ADMIN");
-  const prisma = await db();
-  const car = await prisma.car.findUnique({ where: { id }, include: { images: true } });
-  if (!car) return;
-  await prisma.car.delete({ where: { id } });
-  await Promise.all(car.images.map((i) => deleteImageFiles(i.file)));
-  revalidateTag("cars");
-  await audit(user, "car.delete", carTitle(car));
+  return deleteOrRequest("cars", id);
 }
 
 /* ───────────── LEADS ───────────── */
 
 export async function updateLead(id: string, data: { status?: string; notes?: string }) {
-  const user = await assertUser();
+  const user = await assertCan("leads", "edit");
   const prisma = await db();
   const patch: { status?: string; notes?: string } = {};
   if (data.status) {
@@ -242,10 +240,7 @@ export async function updateLead(id: string, data: { status?: string; notes?: st
 }
 
 export async function deleteLead(id: string) {
-  const user = await assertUser("ADMIN");
-  const prisma = await db();
-  await prisma.enquiry.delete({ where: { id } });
-  await audit(user, "lead.delete", id);
+  return deleteOrRequest("leads", id);
 }
 
 /* ───────────── SETTINGS ───────────── */
@@ -253,10 +248,11 @@ export async function deleteLead(id: string) {
 export async function saveSettings(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   let user;
   try {
-    user = await assertUser("ADMIN");
+    user = await assertUser();
   } catch {
-    return { error: "Only admins can change settings." };
+    return { error: "Your session has expired. Please sign in again." };
   }
+  if (!can(user.perms, "settings", "edit")) return { error: NO_PERMISSION };
   const parsed = settingsSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
     const e = firstError(parsed.error);
@@ -279,6 +275,7 @@ const newUserSchema = z.object({
   name: z.string().trim().min(2, "Name is required").max(60),
   email: z.string().trim().toLowerCase().email("Invalid email").max(120),
   role: z.enum(["ADMIN", "EDITOR"]),
+  preset: z.coerce.number().int().min(0).max(PRESETS.length - 1).optional().catch(undefined),
   password: passwordSchema,
 });
 
@@ -294,10 +291,11 @@ export async function createUser(_prev: ActionResult, form: FormData): Promise<A
     const e = firstError(parsed.error);
     return { error: e.message, fieldErrors: e.fieldErrors };
   }
-  const { password, ...rest } = parsed.data;
+  const { password, preset, ...rest } = parsed.data;
   const prisma = await db();
   if (await prisma.user.findUnique({ where: { email: rest.email } })) return { error: "A user with this email already exists." };
-  await prisma.user.create({ data: { ...rest, passwordHash: await bcrypt.hash(password, 12) } });
+  const permissions = rest.role === "EDITOR" && preset !== undefined ? JSON.stringify(PRESETS[preset].perms) : null;
+  await prisma.user.create({ data: { ...rest, permissions, passwordHash: await bcrypt.hash(password, 12) } });
   await audit(me, "user.create", `${rest.email} (${rest.role})`);
   return { ok: true, message: `User ${rest.email} created.` };
 }
@@ -314,6 +312,17 @@ export async function updateUser(id: string, patch: { role?: "ADMIN" | "EDITOR";
   }
   await prisma.user.update({ where: { id }, data });
   await audit(me, "user.update", `${id} ${JSON.stringify(patch)}`);
+}
+
+/** Which sections a staff member can open and what they can do there (takes effect on their next click). */
+export async function updatePermissions(id: string, perms: unknown) {
+  const me = await assertUser("ADMIN");
+  const prisma = await db();
+  const u = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+  if (!u) throw new Error("User not found");
+  await prisma.user.update({ where: { id }, data: { permissions: JSON.stringify(sanitizePermissions(perms)) } });
+  await audit(me, "user.permissions", u.email);
+  return { ok: true };
 }
 
 export async function changePassword(_prev: ActionResult, form: FormData): Promise<ActionResult> {
@@ -391,6 +400,7 @@ export async function createRequirement(_prev: ActionResult, form: FormData): Pr
   } catch {
     return { error: "Your session has expired. Please sign in again." };
   }
+  if (!can(user.perms, "requirements", "create")) return { error: NO_PERMISSION };
   const parsed = requirementSchema.safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: firstError(parsed.error).fieldErrors };
   const prisma = await db();
@@ -409,7 +419,7 @@ export async function createRequirement(_prev: ActionResult, form: FormData): Pr
 const REQ_STATUSES = ["OPEN", "FULFILLED", "CANCELLED"] as const;
 
 export async function setRequirementStatus(id: string, status: string) {
-  const user = await assertUser();
+  const user = await assertCan("requirements", "edit");
   const prisma = await db();
   if (!(REQ_STATUSES as readonly string[]).includes(status)) throw new Error("Bad status");
   await prisma.requirement.update({
@@ -423,10 +433,7 @@ export async function setRequirementStatus(id: string, status: string) {
 }
 
 export async function deleteRequirement(id: string) {
-  const user = await assertUser();
-  const prisma = await db();
-  await prisma.requirement.delete({ where: { id } });
-  await audit(user, "requirement.delete", id);
+  return deleteOrRequest("requirements", id);
 }
 
 /* ───────────── FOLLOW-UPS ───────────── */
@@ -455,6 +462,7 @@ export async function createFollowUp(_prev: ActionResult, form: FormData): Promi
   } catch {
     return { error: "Your session has expired. Please sign in again." };
   }
+  if (!can(user.perms, "followUps", "create")) return { error: NO_PERMISSION };
   const parsed = followUpSchema.safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: firstError(parsed.error).fieldErrors };
   const { enquiryId, ...rest } = parsed.data;
@@ -467,7 +475,7 @@ export async function createFollowUp(_prev: ActionResult, form: FormData): Promi
 
 /** Mark done; optionally log what happened and schedule the next call. */
 export async function completeFollowUp(id: string, opts: { notes?: string; nextDueAt?: string } = {}) {
-  const user = await assertUser();
+  const user = await assertCan("followUps", "edit");
   const prisma = await db();
   const f = await prisma.followUp.findUniqueOrThrow({ where: { id } });
   const notes = opts.notes?.trim().slice(0, 1000);
@@ -485,7 +493,7 @@ export async function completeFollowUp(id: string, opts: { notes?: string; nextD
 }
 
 export async function rescheduleFollowUp(id: string, dueAt: string) {
-  const user = await assertUser();
+  const user = await assertCan("followUps", "edit");
   const prisma = await db();
   const d = new Date(dueAt);
   if (Number.isNaN(d.getTime())) throw new Error("Bad date");
@@ -494,10 +502,7 @@ export async function rescheduleFollowUp(id: string, dueAt: string) {
 }
 
 export async function deleteFollowUp(id: string) {
-  const user = await assertUser();
-  const prisma = await db();
-  await prisma.followUp.delete({ where: { id } });
-  await audit(user, "followup.delete", id);
+  return deleteOrRequest("followUps", id);
 }
 
 /* ───────────── PLACEMENT ───────────── */
@@ -506,7 +511,7 @@ const idList = z.array(z.string().regex(/^[a-z0-9]{10,40}$/i)).max(300);
 
 /** Featured slider = exactly `ids`, in this order. `removed` cars stop being featured. */
 export async function saveFeaturedOrder(ids: string[], removed: string[] = []) {
-  const user = await assertUser();
+  const user = await assertCan("placement", "edit");
   const prisma = await db();
   const list = idList.parse(ids);
   const drop = idList.parse(removed).filter((id) => !list.includes(id));
@@ -521,7 +526,7 @@ export async function saveFeaturedOrder(ids: string[], removed: string[] = []) {
 
 /** Cars pinned to the top of Buy Cars ("Recommended" sort), in this order. */
 export async function savePinnedOrder(ids: string[]) {
-  const user = await assertUser();
+  const user = await assertCan("placement", "edit");
   const prisma = await db();
   const list = idList.parse(ids);
   await prisma.$transaction([
@@ -545,6 +550,7 @@ export async function saveRotation(_prev: ActionResult, form: FormData): Promise
   } catch {
     return { error: "Your session has expired. Please sign in again." };
   }
+  if (!can(user.perms, "placement", "edit")) return { error: NO_PERMISSION };
   const parsed = rotationSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
     const e = firstError(parsed.error);
@@ -592,6 +598,7 @@ export async function saveAd(_prev: ActionResult, form: FormData): Promise<Actio
     return { error: "Your session has expired. Please sign in again." };
   }
   const id = String(form.get("id") || "") || undefined;
+  if (!can(user.perms, "ads", id ? "edit" : "create")) return { error: NO_PERMISSION };
   const parsed = adSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: firstError(parsed.error).fieldErrors };
   const d = parsed.data;
@@ -633,7 +640,7 @@ export async function saveAd(_prev: ActionResult, form: FormData): Promise<Actio
 }
 
 export async function toggleAd(id: string) {
-  const user = await assertUser();
+  const user = await assertCan("ads", "edit");
   const prisma = await db();
   const ad = await prisma.ad.findUniqueOrThrow({ where: { id }, select: { active: true } });
   await prisma.ad.update({ where: { id }, data: { active: !ad.active } });
@@ -643,7 +650,7 @@ export async function toggleAd(id: string) {
 
 /** Swaps the ad with its neighbour in the same placement. */
 export async function moveAd(id: string, dir: -1 | 1) {
-  const user = await assertUser();
+  const user = await assertCan("ads", "edit");
   const prisma = await db();
   const ad = await prisma.ad.findUniqueOrThrow({ where: { id } });
   const list = await prisma.ad.findMany({ where: { placement: ad.placement }, orderBy: [{ position: "asc" }, { createdAt: "desc" }], select: { id: true } });
@@ -657,12 +664,114 @@ export async function moveAd(id: string, dir: -1 | 1) {
 }
 
 export async function deleteAd(id: string) {
-  const user = await assertUser();
+  return deleteOrRequest("ads", id);
+}
+
+/* ───────────── DELETES & APPROVALS ───────────── */
+
+type DeleteSection = "cars" | "ads" | "leads" | "requirements" | "followUps";
+export type DeleteResult = { ok: true; pending?: boolean; message?: string };
+
+/** label: what the item is called (null = already gone). run: the actual delete. */
+const DELETERS: Record<DeleteSection, { label: (id: string) => Promise<string | null>; run: (id: string, actor: SessionUser, note: string) => Promise<void> }> = {
+  cars: {
+    label: async (id) => {
+      const c = await (await db()).car.findUnique({ where: { id }, select: { year: true, brand: true, model: true, variant: true } });
+      return c ? carTitle(c) : null;
+    },
+    run: async (id, actor, note) => {
+      const prisma = await db();
+      const car = await prisma.car.findUnique({ where: { id }, include: { images: true } });
+      if (!car) return;
+      await prisma.car.delete({ where: { id } });
+      await Promise.all(car.images.map((i) => deleteImageFiles(i.file)));
+      revalidateTag("cars");
+      await audit(actor, "car.delete", carTitle(car) + note);
+    },
+  },
+  ads: {
+    label: async (id) => (await (await db()).ad.findUnique({ where: { id }, select: { title: true } }))?.title ?? null,
+    run: async (id, actor, note) => {
+      const prisma = await db();
+      const ad = await prisma.ad.findUnique({ where: { id } });
+      if (!ad) return;
+      await prisma.ad.delete({ where: { id } });
+      if (ad.image) await deleteImageFiles(ad.image);
+      revalidateTag("ads");
+      await audit(actor, "ad.delete", ad.title + note);
+    },
+  },
+  leads: {
+    label: async (id) => {
+      const l = await (await db()).enquiry.findUnique({ where: { id }, select: { name: true, phone: true, carLabel: true } });
+      return l ? [l.name, l.phone, l.carLabel].filter(Boolean).join(" · ") : null;
+    },
+    run: async (id, actor, note) => {
+      const { count } = await (await db()).enquiry.deleteMany({ where: { id } });
+      if (count) await audit(actor, "lead.delete", id + note);
+    },
+  },
+  requirements: {
+    label: async (id) => {
+      const r = await (await db()).requirement.findUnique({ where: { id }, select: { brand: true, model: true, customerName: true } });
+      return r ? `${r.brand} ${r.model} for ${r.customerName}` : null;
+    },
+    run: async (id, actor, note) => {
+      const { count } = await (await db()).requirement.deleteMany({ where: { id } });
+      if (count) await audit(actor, "requirement.delete", id + note);
+    },
+  },
+  followUps: {
+    label: async (id) => {
+      const f = await (await db()).followUp.findUnique({ where: { id }, select: { name: true, phone: true, topic: true } });
+      return f ? [f.name, f.phone, f.topic].filter(Boolean).join(" · ") : null;
+    },
+    run: async (id, actor, note) => {
+      const { count } = await (await db()).followUp.deleteMany({ where: { id } });
+      if (count) await audit(actor, "followup.delete", id + note);
+    },
+  },
+};
+
+/** Deletes at once, or (when this staff member's deletes need approval) files a request for an admin. */
+async function deleteOrRequest(section: DeleteSection, id: string): Promise<DeleteResult> {
+  const user = await assertCan(section, "delete");
+  if (!user.perms[section].approval) {
+    await DELETERS[section].run(String(id), user, "");
+    return { ok: true };
+  }
+  const label = await DELETERS[section].label(String(id));
+  if (!label) return { ok: true, message: "It was already deleted." };
   const prisma = await db();
-  const ad = await prisma.ad.findUnique({ where: { id } });
-  if (!ad) return;
-  await prisma.ad.delete({ where: { id } });
-  if (ad.image) await deleteImageFiles(ad.image);
-  revalidateTag("ads");
-  await audit(user, "ad.delete", ad.title);
+  const waiting = await prisma.approvalRequest.findFirst({ where: { section, targetId: String(id), status: "PENDING" }, select: { id: true } });
+  if (waiting) return { ok: true, pending: true, message: "A delete request for this is already waiting for an admin." };
+  await prisma.approvalRequest.create({
+    data: { section, targetId: String(id), label: label.slice(0, 200), requestedById: user.id, requestedByName: user.name, requestedByEmail: user.email },
+  });
+  await audit(user, "approval.request", `${sectionLabel(section)}: ${label}`);
+  return { ok: true, pending: true, message: "Delete request sent. It will be deleted when an admin approves it (Approvals page)." };
+}
+
+/** Admin: approve (the delete happens now) or reject a staff member's delete request. */
+export async function decideApproval(id: string, approve: boolean): Promise<DeleteResult> {
+  const me = await assertUser("ADMIN");
+  const prisma = await db();
+  const r = await prisma.approvalRequest.findUnique({ where: { id: String(id) } });
+  if (!r) throw new Error("Request not found");
+  const decided = { status: approve ? "APPROVED" : "REJECTED", decidedByEmail: me.email, decidedAt: new Date() };
+  // Claim it first, so two admins clicking at once cannot both act on it.
+  const { count } = await prisma.approvalRequest.updateMany({ where: { id: r.id, status: "PENDING" }, data: decided });
+  if (!count) return { ok: true, message: "This request was already handled." };
+  if (approve) {
+    const deleter = DELETERS[r.section as DeleteSection];
+    try {
+      if (deleter && (await deleter.label(r.targetId))) await deleter.run(r.targetId, me, ` (requested by ${r.requestedByEmail})`);
+    } catch (err) {
+      await prisma.approvalRequest.update({ where: { id: r.id }, data: { status: "PENDING", decidedByEmail: null, decidedAt: null } });
+      throw err;
+    }
+    await prisma.approvalRequest.updateMany({ where: { section: r.section, targetId: r.targetId, status: "PENDING" }, data: decided });
+  }
+  await audit(me, approve ? "approval.approve" : "approval.reject", `${sectionLabel(r.section)}: ${r.label} (requested by ${r.requestedByEmail})`);
+  return { ok: true };
 }

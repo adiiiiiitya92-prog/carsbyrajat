@@ -13,7 +13,7 @@ export default function AccountPage() {
   return (
     <>
       <Meta admin title="My account" />
-      <PageHeader title="My account" subtitle={`${me.name} · ${me.email} · ${me.role === "ADMIN" ? "Admin" : "Editor"}`} />
+      <PageHeader title="My account" subtitle={`${me.name} · ${me.email} · ${me.role === "ADMIN" ? "Admin" : "Staff"}`} />
       <Panel title="Change password" className="max-w-xl">
         <ActionForm action={changePassword} submitLabel="Update password" resetOnSuccess className="space-y-4 p-5">
           <div>

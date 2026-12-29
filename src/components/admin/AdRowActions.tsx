@@ -4,22 +4,27 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { deleteAd, moveAd, toggleAd } from "@/actions/admin";
 import { ArrowLeft, EditIcon, TrashIcon } from "@/components/icons";
+import { actionError, afterDelete, usePerms } from "./AdminUser";
 
 export function AdRowActions({ id, active, first, last }: { id: string; active: boolean; first: boolean; last: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { can, needsApproval } = usePerms();
+  const canEdit = can("ads", "edit");
+  const approval = needsApproval("ads");
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       try {
-        await fn();
+        afterDelete(await fn());
         router.refresh();
-      } catch {
-        alert("Action failed. Please try again.");
+      } catch (e) {
+        alert(actionError(e));
       }
     });
   const btn = "flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-30 disabled:pointer-events-none";
   return (
     <div className={`flex items-center gap-1 ${pending ? "opacity-50" : ""}`}>
+      {canEdit && (<>
       <button
         type="button"
         role="switch"
@@ -33,14 +38,18 @@ export function AdRowActions({ id, active, first, last }: { id: string; active: 
       <button type="button" disabled={first} onClick={() => run(() => moveAd(id, -1))} className={btn} aria-label="Move up"><ArrowLeft size={16} className="rotate-90" /></button>
       <button type="button" disabled={last} onClick={() => run(() => moveAd(id, 1))} className={btn} aria-label="Move down"><ArrowLeft size={16} className="-rotate-90" /></button>
       <Link href={`/admin/ads/${id}`} className={btn} aria-label="Edit ad"><EditIcon size={16} /></Link>
-      <button
-        type="button"
-        onClick={() => confirm("Delete this ad? This cannot be undone.") && run(() => deleteAd(id))}
-        className={`${btn} hover:!bg-red-50 hover:!text-red-600`}
-        aria-label="Delete ad"
-      >
-        <TrashIcon size={16} />
-      </button>
+      </>)}
+      {can("ads", "delete") && (
+        <button
+          type="button"
+          onClick={() => confirm(approval ? "Send a request to delete this ad? An admin must approve it." : "Delete this ad? This cannot be undone.") && run(() => deleteAd(id))}
+          className={`${btn} hover:!bg-red-50 hover:!text-red-600`}
+          aria-label={approval ? "Request delete" : "Delete ad"}
+          title={approval ? "Request delete (admin approves)" : "Delete"}
+        >
+          <TrashIcon size={16} />
+        </button>
+      )}
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/admin/ui";
 import { CarForm } from "@/components/admin/CarForm";
 
 export default function NewCarPage() {
+  // Checks the person may add cars (no access → back to the dashboard with a message).
+  if (!useLoader("adminCarNew")) return <PageLoading />;
 
   return (
     <>

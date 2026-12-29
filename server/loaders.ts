@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "./lib/db";
-import { getSessionUser, requireUser } from "./lib/auth";
+import { getSessionUser, requireCan, requireUser } from "./lib/auth";
 import { notFound } from "./ctx";
 import {
   getBrands, getBudgetBrackets, getCarBySlug, getCarsInBudget, getEnquiryOptions, getHomepageSections, getMakeModels,
@@ -17,6 +17,7 @@ import { boostedThisWeek, readRotation } from "./lib/placement";
 import { istDayBounds } from "@/lib/followups";
 import { carTitle, formatPrice, imageUrl } from "@/lib/format";
 import { CAR_STATUSES, LEAD_STATUSES, LEAD_TYPES } from "@/lib/constants";
+import { resolvePermissions } from "@/lib/permissions";
 
 export type Query = Record<string, string | undefined>;
 
@@ -92,12 +93,14 @@ export const loaders = {
   adminShell: async () => {
     const user = await requireUser();
     const prisma = await db();
-    const [newLeads, openRequirements, dueFollowUps] = await Promise.all([
-      prisma.enquiry.count({ where: { status: "NEW" } }),
-      prisma.requirement.count({ where: { status: "OPEN" } }),
-      prisma.followUp.count({ where: { status: "PENDING", dueAt: { lt: istDayBounds().end } } }),
+    const p = user.perms;
+    const [newLeads, openRequirements, dueFollowUps, pendingApprovals] = await Promise.all([
+      p.leads.view ? prisma.enquiry.count({ where: { status: "NEW" } }) : 0,
+      p.requirements.view ? prisma.requirement.count({ where: { status: "OPEN" } }) : 0,
+      p.followUps.view ? prisma.followUp.count({ where: { status: "PENDING", dueAt: { lt: istDayBounds().end } } }) : 0,
+      prisma.approvalRequest.count({ where: { status: "PENDING", ...(user.role === "ADMIN" ? {} : { requestedById: user.id }) } }),
     ]);
-    return { user, newLeads, openRequirements, dueFollowUps };
+    return { user, newLeads, openRequirements, dueFollowUps, pendingApprovals };
   },
 
   /** Login page: tells the page to skip the form when already signed in. */
@@ -107,6 +110,8 @@ export const loaders = {
 
   adminDashboard: async () => {
     const user = await requireUser();
+    // Without dashboard access the page shows only a welcome and links (never a 403: /admin is where 403s land).
+    if (!user.perms.dashboard.view) return { restricted: true as const, user };
     const prisma = await db();
     const now = new Date();
     const d30 = new Date(now.getTime() - 30 * 86400000);
@@ -130,11 +135,11 @@ export const loaders = {
       }),
       prisma.enquiry.findMany({ where: { createdAt: { gte: d30 } }, select: { createdAt: true } }),
     ]);
-    return { user, live, newLeads, leads30, leadsPrev30, soldMonth, soldValue, views, byStatus, recent, topCars, leadDates };
+    return { restricted: false as const, user, live, newLeads, leads30, leadsPrev30, soldMonth, soldValue, views, byStatus, recent, topCars, leadDates };
   },
 
   adminCars: async (sp: Query) => {
-    const user = await requireUser();
+    const user = await requireCan("cars", "view");
     const PER = 20;
     const q = (sp.q || "").slice(0, 60).trim();
     const status = (CAR_STATUSES as readonly string[]).includes(sp.status || "") ? sp.status : undefined;
@@ -158,7 +163,7 @@ export const loaders = {
   },
 
   adminCar: async (sp: Query) => {
-    await requireUser();
+    await requireCan("cars", "edit");
     const prisma = await db();
     const car = await prisma.car.findUnique({
       where: { id: String(sp.id || "") },
@@ -171,8 +176,10 @@ export const loaders = {
   /** Pages that only need a signed-in user (new car, my account). */
   adminMe: async () => ({ me: await requireUser() }),
 
+  adminCarNew: async () => ({ me: await requireCan("cars", "create") }),
+
   adminAds: async () => {
-    await requireUser();
+    await requireCan("ads", "view");
     const prisma = await db();
     const ads = await prisma.ad.findMany({
       orderBy: [{ position: "asc" }, { createdAt: "desc" }],
@@ -182,12 +189,12 @@ export const loaders = {
   },
 
   adminAdNew: async () => {
-    await requireUser();
+    await requireCan("ads", "create");
     return { cars: await adCarOptions() };
   },
 
   adminAd: async (sp: Query) => {
-    await requireUser();
+    await requireCan("ads", "edit");
     const prisma = await db();
     const ad = await prisma.ad.findUnique({ where: { id: String(sp.id || "") } });
     if (!ad) notFound();
@@ -211,7 +218,7 @@ export const loaders = {
   },
 
   adminSettings: async () => {
-    await requireUser("ADMIN");
+    await requireCan("settings", "view");
     return { s: (await getSettings()) as Record<string, string> };
   },
 
@@ -220,13 +227,13 @@ export const loaders = {
     const prisma = await db();
     const users = await prisma.user.findMany({
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, email: true, role: true, active: true, lastLoginAt: true },
+      select: { id: true, name: true, email: true, role: true, active: true, lastLoginAt: true, permissions: true },
     });
-    return { me, users };
+    return { me, users: users.map(({ permissions, ...u }) => ({ ...u, perms: resolvePermissions(u.role, permissions), customPerms: !!permissions })) };
   },
 
   adminActivity: async () => {
-    await requireUser("ADMIN");
+    await requireCan("activity", "view");
     const prisma = await db();
     const [errors, logs, errorCount] = await Promise.all([
       prisma.errorLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
@@ -237,7 +244,7 @@ export const loaders = {
   },
 
   adminRequirements: async (sp: Query) => {
-    await requireUser();
+    await requireCan("requirements", "view");
     const tab = (["OPEN", "FULFILLED", "CANCELLED", "ALL"] as const).find((t) => t === sp.status) ?? "OPEN";
     const q = (sp.q || "").slice(0, 60).trim();
     const where: Prisma.RequirementWhereInput = {};
@@ -258,7 +265,7 @@ export const loaders = {
   },
 
   adminPlacement: async () => {
-    await requireUser();
+    await requireCan("placement", "view");
     const prisma = await db();
     const [cars, rot] = await Promise.all([
       prisma.car.findMany({
@@ -278,7 +285,7 @@ export const loaders = {
   },
 
   adminLeads: async (sp: Query) => {
-    const user = await requireUser();
+    const user = await requireCan("leads", "view");
     const PER = 25;
     const status = (LEAD_STATUSES as readonly string[]).includes(sp.status || "") ? sp.status : undefined;
     const type = (LEAD_TYPES as readonly string[]).includes(sp.type || "") ? sp.type : undefined;
@@ -301,7 +308,7 @@ export const loaders = {
   },
 
   adminFollowUps: async (sp: Query) => {
-    await requireUser();
+    await requireCan("followUps", "view");
     const tab = (["DUE", "UPCOMING", "DONE", "ALL"] as const).find((t) => t === sp.tab) ?? "DUE";
     const q = (sp.q || "").slice(0, 60).trim();
     const { start, end } = istDayBounds();
@@ -322,6 +329,18 @@ export const loaders = {
       prisma.followUp.count({ where: byTab.DONE }),
     ]);
     return { tab, q, start, end, items, overdue, today, upcoming, done };
+  },
+
+  /** Admins: every request to decide. Staff: their own requests. */
+  adminApprovals: async () => {
+    const me = await requireUser();
+    const prisma = await db();
+    const mine = me.role === "ADMIN" ? {} : { requestedById: me.id };
+    const [pending, decided] = await Promise.all([
+      prisma.approvalRequest.findMany({ where: { status: "PENDING", ...mine }, orderBy: { createdAt: "asc" }, take: 200 }),
+      prisma.approvalRequest.findMany({ where: { status: { not: "PENDING" }, ...mine }, orderBy: { decidedAt: "desc" }, take: 50 }),
+    ]);
+    return { me, pending, decided };
   },
 };
 

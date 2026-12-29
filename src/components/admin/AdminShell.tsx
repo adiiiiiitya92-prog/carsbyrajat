@@ -4,32 +4,32 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logout } from "@/actions/admin";
 import type { SessionUser } from "@server/lib/auth";
+import { userCan, type Section } from "@/lib/permissions";
 import {
-  AlertIcon, CalendarIcon, CarIcon, DocIcon, CloseIcon, ExternalIcon, GridIcon, InboxIcon, LayersIcon, LogoutIcon, MegaphoneIcon, MenuIcon, PlusIcon, SettingsIcon, UserIcon, UsersIcon,
+  AlertIcon, CalendarIcon, CheckIcon, CarIcon, DocIcon, CloseIcon, ExternalIcon, GridIcon, InboxIcon, LayersIcon, LogoutIcon, MegaphoneIcon, MenuIcon, PlusIcon, SettingsIcon, UserIcon, UsersIcon,
 } from "@/components/icons";
 
-export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, children }: { user: SessionUser; newLeads: number; openRequirements: number; dueFollowUps: number; children: React.ReactNode }) {
+export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, pendingApprovals, children }: { user: SessionUser; newLeads: number; openRequirements: number; dueFollowUps: number; pendingApprovals: number; children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
 
-  const nav = [
-    { href: "/admin", label: "Dashboard", icon: GridIcon, exact: true },
-    { href: "/admin/cars", label: "Cars", icon: CarIcon },
-    { href: "/admin/placement", label: "Placement", icon: LayersIcon },
-    { href: "/admin/ads", label: "Ads", icon: MegaphoneIcon },
-    { href: "/admin/leads", label: "Enquiries", icon: InboxIcon, badge: newLeads },
-    { href: "/admin/requirements", label: "Requirements", icon: DocIcon, badge: openRequirements },
-    { href: "/admin/follow-ups", label: "Follow-ups", icon: CalendarIcon, badge: dueFollowUps },
-    ...(user.role === "ADMIN"
-      ? [
-          { href: "/admin/settings", label: "Site settings", icon: SettingsIcon },
-          { href: "/admin/users", label: "Team & roles", icon: UsersIcon },
-          { href: "/admin/activity", label: "Errors & activity", icon: AlertIcon },
-        ]
-      : []),
-    { href: "/admin/account", label: "My account", icon: UserIcon },
+  const isAdmin = user.role === "ADMIN";
+  const all: { href: string; label: string; icon: typeof GridIcon; exact?: boolean; badge?: number; section?: Section; show?: boolean }[] = [
+    { href: "/admin", label: "Dashboard", icon: GridIcon, exact: true, show: true },
+    { href: "/admin/cars", label: "Cars", icon: CarIcon, section: "cars" },
+    { href: "/admin/placement", label: "Placement", icon: LayersIcon, section: "placement" },
+    { href: "/admin/ads", label: "Ads", icon: MegaphoneIcon, section: "ads" },
+    { href: "/admin/leads", label: "Enquiries", icon: InboxIcon, badge: newLeads, section: "leads" },
+    { href: "/admin/requirements", label: "Requirements", icon: DocIcon, badge: openRequirements, section: "requirements" },
+    { href: "/admin/follow-ups", label: "Follow-ups", icon: CalendarIcon, badge: dueFollowUps, section: "followUps" },
+    { href: "/admin/approvals", label: "Approvals", icon: CheckIcon, badge: pendingApprovals, show: isAdmin || (pendingApprovals ?? 0) > 0 || hasApproval(user) },
+    { href: "/admin/settings", label: "Site settings", icon: SettingsIcon, section: "settings" },
+    { href: "/admin/users", label: "Team & roles", icon: UsersIcon, show: isAdmin },
+    { href: "/admin/activity", label: "Errors & activity", icon: AlertIcon, section: "activity" },
+    { href: "/admin/account", label: "My account", icon: UserIcon, show: true },
   ];
+  const nav = all.filter((n) => (n.section ? userCan(user, n.section, "view") : n.show));
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
 
   const Sidebar = (
@@ -42,11 +42,13 @@ export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, chi
           <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.25em] text-brand-300">Admin</span>
         </span>
       </Link>
-      <div className="px-3">
-        <Link href="/admin/cars/new" className="btn-brand w-full !py-2.5">
-          <PlusIcon size={18} /> Add new car
-        </Link>
-      </div>
+      {userCan(user, "cars", "create") && (
+        <div className="px-3">
+          <Link href="/admin/cars/new" className="btn-brand w-full !py-2.5">
+            <PlusIcon size={18} /> Add new car
+          </Link>
+        </div>
+      )}
       <nav aria-label="Admin" className="mt-6 flex-1 space-y-1 px-3">
         {nav.map((n) => (
           <Link
@@ -73,7 +75,7 @@ export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, chi
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
-            <span className="block text-xs text-ink-400">{user.role === "ADMIN" ? "Admin" : "Editor"}</span>
+            <span className="block text-xs text-ink-400">{isAdmin ? "Admin" : "Staff"}</span>
           </span>
           <form action={logout}>
             <button type="submit" aria-label="Sign out" title="Sign out" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-300 hover:bg-white/10 hover:text-white">
@@ -95,9 +97,13 @@ export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, chi
           <MenuIcon size={22} />
         </button>
         <span className="font-display text-sm font-bold">Admin</span>
-        <Link href="/admin/cars/new" aria-label="Add new car" className="-mr-2 flex h-10 w-10 items-center justify-center rounded-lg hover:bg-ink-50">
-          <PlusIcon size={22} />
-        </Link>
+        {userCan(user, "cars", "create") ? (
+          <Link href="/admin/cars/new" aria-label="Add new car" className="-mr-2 flex h-10 w-10 items-center justify-center rounded-lg hover:bg-ink-50">
+            <PlusIcon size={22} />
+          </Link>
+        ) : (
+          <span className="w-10" />
+        )}
       </div>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
@@ -116,4 +122,9 @@ export function AdminShell({ user, newLeads, openRequirements, dueFollowUps, chi
       </main>
     </div>
   );
+}
+
+/** Staff whose deletes need approval see the Approvals page (their own requests). */
+function hasApproval(user: SessionUser) {
+  return Object.values(user.perms ?? {}).some((p) => p.approval);
 }

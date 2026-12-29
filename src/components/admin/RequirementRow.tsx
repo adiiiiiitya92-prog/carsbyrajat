@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { deleteRequirement, setRequirementStatus } from "@/actions/admin";
 import { formatPrice } from "@/lib/format";
 import { CalendarIcon, CheckIcon, ExternalIcon, PhoneIcon, TrashIcon, WhatsAppIcon } from "@/components/icons";
+import { actionError, afterDelete, usePerms } from "./AdminUser";
 
 export type RequirementItem = {
   id: string; customerName: string; phone: string | null; brand: string; model: string; variant: string | null;
@@ -25,13 +26,16 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { timeZon
 export function RequirementRow({ r }: { r: RequirementItem }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { can, needsApproval } = usePerms();
+  const canEdit = can("requirements", "edit");
+  const approval = needsApproval("requirements");
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       try {
-        await fn();
+        afterDelete(await fn());
         router.refresh();
-      } catch {
-        alert("Action failed. Please try again.");
+      } catch (e) {
+        alert(actionError(e));
       }
     });
 
@@ -88,7 +92,7 @@ export function RequirementRow({ r }: { r: RequirementItem }) {
             <Link href={followHref} className="btn-outline !px-3 !py-2" title="Schedule a follow-up" aria-label="Schedule a follow-up"><CalendarIcon size={16} /></Link>
           </>
         )}
-        {r.status === "OPEN" ? (
+        {!canEdit ? null : r.status === "OPEN" ? (
           <>
             <button type="button" disabled={pending} onClick={() => run(() => setRequirementStatus(r.id, "FULFILLED"))} className="btn-dark !py-2">
               <CheckIcon size={16} /> Mark done
@@ -102,15 +106,18 @@ export function RequirementRow({ r }: { r: RequirementItem }) {
             Reopen
           </button>
         )}
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => confirm("Delete this requirement permanently?") && run(() => deleteRequirement(r.id))}
-          className="btn-outline !px-3 !py-2 text-red-600 hover:!border-red-600"
-          aria-label="Delete requirement"
-        >
-          <TrashIcon size={16} />
-        </button>
+        {can("requirements", "delete") && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => confirm(approval ? "Send a request to delete this requirement? An admin must approve it." : "Delete this requirement permanently?") && run(() => deleteRequirement(r.id))}
+            className="btn-outline !px-3 !py-2 text-red-600 hover:!border-red-600"
+            aria-label={approval ? "Request delete" : "Delete requirement"}
+            title={approval ? "Request delete (admin approves)" : "Delete"}
+          >
+            <TrashIcon size={16} />
+          </button>
+        )}
       </div>
     </li>
   );

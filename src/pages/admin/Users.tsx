@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLoader } from "@/lib/loader";
 import { Meta } from "@/components/Meta";
 import { PageLoading } from "@/components/PageBoundary";
@@ -6,27 +7,51 @@ import { createUser } from "@/actions/admin";
 import { PageHeader, Panel } from "@/components/admin/ui";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { UserControls } from "@/components/admin/UserControls";
+import { PermissionEditor } from "@/components/admin/PermissionEditor";
+import { PRESETS, SECTIONS, type Permissions } from "@/lib/permissions";
+
+/** "Cars (view, edit) · Enquiries (view)" */
+function summary(perms: Permissions) {
+  const parts = SECTIONS.filter((s) => perms[s.key].view).map((s) => {
+    const p = perms[s.key];
+    const acts = [p.create && "create", p.edit && "edit", p.delete && (p.approval ? "delete with approval" : "delete")].filter(Boolean);
+    return acts.length ? `${s.label} (${acts.join(", ")})` : `${s.label} (view)`;
+  });
+  return parts.length ? parts.join(" · ") : "No access yet";
+}
 
 export default function UsersPage() {
   const data = useLoader("adminUsers");
+  const [editing, setEditing] = useState<string | null>(null);
   if (!data) return <PageLoading />;
   const { me, users } = data;
 
   return (
     <>
       <Meta admin title="Team & roles" />
-      <PageHeader title="Team & roles" subtitle="Admins can do everything. Editors can manage cars and enquiries, but not settings, users or deletions." />
+      <PageHeader title="Team & roles" subtitle="Admins can do everything. For each staff member, choose which sections they can open and whether they can view, create, edit or delete — and whether a delete needs your approval." />
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Panel title="Team members">
           <ul className="divide-y divide-ink-100">
             {users.map((u) => (
-              <li key={u.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink-100 font-bold text-ink-700">{u.name.slice(0, 1).toUpperCase()}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-ink-900">{u.name} {u.id === me.id && <span className="text-xs font-normal text-ink-500">(you)</span>}</span>
-                  <span className="block truncate text-sm text-ink-500">{u.email} · {u.lastLoginAt ? `last login ${timeAgo(u.lastLoginAt)}` : "never logged in"}</span>
-                </span>
-                <UserControls id={u.id} role={u.role} active={u.active} self={u.id === me.id} />
+              <li key={u.id}>
+                <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink-100 font-bold text-ink-700">{u.name.slice(0, 1).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink-900">{u.name} {u.id === me.id && <span className="text-xs font-normal text-ink-500">(you)</span>}</span>
+                    <span className="block truncate text-sm text-ink-500">{u.email} · {u.lastLoginAt ? `last login ${timeAgo(u.lastLoginAt)}` : "never logged in"}</span>
+                    <span className="mt-1 block text-xs text-ink-500">{u.role === "ADMIN" ? "Full access to everything" : summary(u.perms)}</span>
+                  </span>
+                  {u.role !== "ADMIN" && (
+                    <button type="button" onClick={() => setEditing(editing === u.id ? null : u.id)} aria-expanded={editing === u.id} className="btn-outline !px-3 !py-1.5 text-sm">
+                      Access
+                    </button>
+                  )}
+                  <UserControls id={u.id} role={u.role} active={u.active} self={u.id === me.id} />
+                </div>
+                {editing === u.id && u.role !== "ADMIN" && (
+                  <PermissionEditor key={u.id} id={u.id} name={u.name} initial={u.perms} onDone={() => setEditing(null)} />
+                )}
               </li>
             ))}
           </ul>
@@ -44,9 +69,18 @@ export default function UsersPage() {
             <div>
               <label htmlFor="u-role" className="field-label">Role</label>
               <select id="u-role" name="role" defaultValue="EDITOR" className="field">
-                <option value="EDITOR">Editor — cars &amp; enquiries</option>
+                <option value="EDITOR">Staff — only the access you choose</option>
                 <option value="ADMIN">Admin — full access</option>
               </select>
+            </div>
+            <div>
+              <label htmlFor="u-preset" className="field-label">Starting access (staff)</label>
+              <select id="u-preset" name="preset" defaultValue="0" className="field">
+                {PRESETS.map((p, i) => (
+                  <option key={p.label} value={i}>{p.label}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-ink-500">Fine-tune it afterwards with the Access button next to their name.</p>
             </div>
             <div>
               <label htmlFor="u-pass" className="field-label">Temporary password</label>

@@ -136,7 +136,7 @@ app.post("/api/action/:name", express.raw({ type: () => true, limit: "1mb" }), h
     if (err instanceof RedirectSignal) return res.json({ redirect: err.to });
     const msg = err instanceof Error ? err.message : "";
     if (msg === "UNAUTHORIZED") return res.status(401).json({ error: "Your session has expired. Please sign in again." });
-    if (msg === "FORBIDDEN") return res.status(403).json({ error: "Only admins can do that." });
+    if (msg === "FORBIDDEN") return res.status(403).json({ error: "You do not have permission to do this. Ask an admin." });
     await logServerError(err, `action ${String(req.params.name)}`);
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
@@ -218,6 +218,7 @@ app.get("/api/admin/leads-export", h(async (req, res) => {
   noStore(res);
   const user = await getSessionUser();
   if (!user) return res.status(401).send("Please sign in to the admin first.");
+  if (!user.perms.leads.view) return res.status(403).send("You do not have permission to see enquiries.");
   const sp = query(req);
   const where: Record<string, unknown> = {};
   if (sp.status && (LEAD_STATUSES as readonly string[]).includes(sp.status)) where.status = sp.status;

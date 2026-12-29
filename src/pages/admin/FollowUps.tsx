@@ -4,6 +4,7 @@ import { Meta } from "@/components/Meta";
 import { PageLoading } from "@/components/PageBoundary";
 import Link from "next/link";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
+import { usePerms } from "@/components/admin/AdminUser";
 import { FollowUpForm } from "@/components/admin/FollowUpForm";
 import { FollowUpRow, type FollowUpItem } from "@/components/admin/FollowUpRow";
 import { SearchIcon } from "@/components/icons";
@@ -19,6 +20,7 @@ export default function FollowUpsPage() {
   const [params] = useSearchParams();
   const sp = Object.fromEntries(params) as Record<string, string | undefined>;
   const data = useLoader("adminFollowUps", sp);
+  const canCreate = usePerms().can("followUps", "create");
   if (!data) return <PageLoading />;
   const { tab, q, start, end, items, overdue, today, upcoming, done } = data;
   const tabCount: Record<string, number> = { DUE: overdue + today, UPCOMING: upcoming, DONE: done, ALL: overdue + today + upcoming + done };
@@ -61,13 +63,13 @@ export default function FollowUpsPage() {
         ))}
       </div>
 
-      <FollowUpForm
+      {canCreate && <FollowUpForm
         prefill={
           sp.name
             ? { name: sp.name.slice(0, 80), phone: (sp.phone || "").slice(0, 14), topic: (sp.topic || "").slice(0, 120), enquiryId: sp.enquiry?.slice(0, 40) }
             : undefined
         }
-      />
+      />}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex gap-2 overflow-x-auto pb-1">

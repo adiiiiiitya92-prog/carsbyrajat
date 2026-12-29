@@ -6,6 +6,7 @@ import { imageUrl } from "@/lib/format";
 import { AD_PLACEMENTS, adState } from "@/lib/adConfig";
 import { PageHeader, Panel } from "@/components/admin/ui";
 import { AdRowActions } from "@/components/admin/AdRowActions";
+import { usePerms } from "@/components/admin/AdminUser";
 import { MegaphoneIcon, PlusIcon } from "@/components/icons";
 
 const STATE = {
@@ -18,6 +19,9 @@ const fmtDay = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", mont
 
 export default function AdsPage() {
   const data = useLoader("adminAds");
+  const { can } = usePerms();
+  const canCreate = can("ads", "create");
+  const canEdit = can("ads", "edit");
   if (!data) return <PageLoading />;
   const { ads } = data;
 
@@ -27,7 +31,7 @@ export default function AdsPage() {
       <PageHeader
         title="Ads"
         subtitle="Banners and promoted cars shown on the website. Turn them on/off, schedule dates and track clicks."
-        action={<Link href="/admin/ads/new" className="btn-dark"><PlusIcon size={18} /> New ad</Link>}
+        action={canCreate ? <Link href="/admin/ads/new" className="btn-dark"><PlusIcon size={18} /> New ad</Link> : undefined}
       />
       <div className="space-y-6">
         {AD_PLACEMENTS.map((p) => {
@@ -38,7 +42,7 @@ export default function AdsPage() {
                 <div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-sm text-ink-500">
                   <MegaphoneIcon size={28} className="text-ink-300" />
                   No ads here yet.
-                  <Link href="/admin/ads/new" className="font-semibold text-brand-600 hover:underline">Create one</Link>
+                  {canCreate && <Link href="/admin/ads/new" className="font-semibold text-brand-600 hover:underline">Create one</Link>}
                 </div>
               ) : (
                 <ul className="divide-y divide-ink-100">
@@ -47,7 +51,7 @@ export default function AdsPage() {
                     const img = a.image ?? a.car?.images[0]?.file;
                     return (
                       <li key={a.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:px-5">
-                        <Link href={`/admin/ads/${a.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                        <Link href={canEdit ? `/admin/ads/${a.id}` : "#"} onClick={(e) => !canEdit && e.preventDefault()} className="flex min-w-0 flex-1 items-center gap-3">
                           <span className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink-100 text-ink-300">
                             {img ? (
                               // eslint-disable-next-line @next/next/no-img-element

@@ -4,6 +4,7 @@ import { PageLoading } from "@/components/PageBoundary";
 import { saveSettings } from "@/actions/admin";
 import { PageHeader, Panel } from "@/components/admin/ui";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { ReadOnlyNote, usePerms } from "@/components/admin/AdminUser";
 
 const FIELDS: { key: string; label: string; hint?: string; type?: string; required?: boolean }[] = [
   { key: "phone", label: "Phone number", hint: "Shown on the website and used for the Call button, e.g. +91 83780 70386", required: true },
@@ -18,6 +19,7 @@ const FIELDS: { key: string; label: string; hint?: string; type?: string; requir
 
 export default function SettingsPage() {
   const data = useLoader("adminSettings");
+  const canEdit = usePerms().can("settings", "edit");
   if (!data) return <PageLoading />;
   const { s } = data;
 
@@ -25,6 +27,7 @@ export default function SettingsPage() {
     <>
       <Meta admin title="Site settings" />
       <PageHeader title="Site settings" subtitle="Contact details used across the whole website. Changes go live immediately." />
+      {!canEdit && <ReadOnlyNote />}
       <Panel className="max-w-3xl">
         <ActionForm action={saveSettings} submitLabel="Save settings" className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 [&>button]:sm:col-span-2 [&>button]:justify-self-start [&>p]:sm:col-span-2">
           {FIELDS.map((f) => (

@@ -7,11 +7,16 @@ import { carTitle, formatKm, formatPrice, imageUrl, timeAgo } from "@/lib/format
 import { CAR_STATUSES } from "@/lib/constants";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
 import { CarRowActions } from "@/components/admin/CarRowActions";
+import { usePerms } from "@/components/admin/AdminUser";
 import { PlusIcon, SearchIcon, CarIcon } from "@/components/icons";
 
 export default function AdminCars() {
   const [params] = useSearchParams();
   const data = useLoader("adminCars", Object.fromEntries(params));
+  const { can } = usePerms();
+  const canCreate = can("cars", "create");
+  // Without edit access a car opens on the website instead of the edit form.
+  const carHref = (c: { id: string; slug: string }) => (can("cars", "edit") ? `/admin/cars/${c.id}` : `/cars/${c.slug}`);
   if (!data) return <PageLoading />;
   const { user, q, status, page, PER, cars, total, counts } = data;
   const countOf = (s?: string) => (s ? counts.find((c) => c.status === s)?._count._all ?? 0 : counts.reduce((a, c) => a + c._count._all, 0));
@@ -29,7 +34,7 @@ export default function AdminCars() {
       <PageHeader
         title="Cars"
         subtitle="Add, edit and manage every car on your website."
-        action={<Link href="/admin/cars/new" className="btn-dark"><PlusIcon size={18} /> Add car</Link>}
+        action={canCreate ? <Link href="/admin/cars/new" className="btn-dark"><PlusIcon size={18} /> Add car</Link> : undefined}
       />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -54,7 +59,7 @@ export default function AdminCars() {
 
       <Panel>
         {cars.length === 0 ? (
-          <EmptyState title={q || status ? "No cars match" : "No cars yet"} text={q || status ? "Try a different search or filter." : "Add your first car — it goes live on the website instantly."} href="/admin/cars/new" cta="Add a car" />
+          <EmptyState title={q || status ? "No cars match" : "No cars yet"} text={q || status ? "Try a different search or filter." : "Add your first car — it goes live on the website instantly."} href={canCreate ? "/admin/cars/new" : undefined} cta={canCreate ? "Add a car" : undefined} />
         ) : (
           <>
             {/* Desktop table */}
@@ -67,7 +72,7 @@ export default function AdminCars() {
                   {cars.map((c) => (
                     <tr key={c.id} className="hover:bg-ink-50/60">
                       <td>
-                        <Link href={`/admin/cars/${c.id}`} className="flex items-center gap-3">
+                        <Link href={carHref(c)} className="flex items-center gap-3">
                           <span className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink-100 text-ink-300">
                             {c.images[0] ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -85,7 +90,7 @@ export default function AdminCars() {
                         </Link>
                       </td>
                       <td className="whitespace-nowrap font-semibold">{formatPrice(c.price)}</td>
-                      <td><CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="status" /></td>
+                      <td><CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} mode="status" /></td>
                       <td className="text-right">{c.views.toLocaleString("en-IN")}</td>
                       <td className="text-right">
                         {c._count.enquiries > 0 ? (
@@ -97,7 +102,7 @@ export default function AdminCars() {
                         )}
                       </td>
                       <td className="whitespace-nowrap text-ink-500">{timeAgo(c.updatedAt)}</td>
-                      <td className="text-right"><CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="menu" /></td>
+                      <td className="text-right"><CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} mode="menu" /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -107,7 +112,7 @@ export default function AdminCars() {
             <ul className="divide-y divide-ink-100 md:hidden">
               {cars.map((c) => (
                 <li key={c.id} className="p-4">
-                  <Link href={`/admin/cars/${c.id}`} className="flex gap-3">
+                  <Link href={carHref(c)} className="flex gap-3">
                     <span className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-ink-100 text-ink-300">
                       {c.images[0] ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -124,7 +129,7 @@ export default function AdminCars() {
                   </Link>
                   <div className="mt-3 flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
-                      <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="status" />
+                      <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} mode="status" />
                       {c._count.enquiries > 0 ? (
                         <Link href={`/admin/leads?car=${c.id}`} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700 ring-1 ring-brand-200">
                           {c._count.enquiries} enquiries
@@ -133,7 +138,7 @@ export default function AdminCars() {
                         <span className="text-xs text-ink-400">0 enquiries</span>
                       )}
                     </span>
-                    <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} canDelete={user.role === "ADMIN"} mode="menu" />
+                    <CarRowActions id={c.id} slug={c.slug} status={c.status} featured={c.featured} mode="menu" />
                   </div>
                 </li>
               ))}

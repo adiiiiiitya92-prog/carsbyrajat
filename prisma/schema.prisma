@@ -14,6 +14,7 @@ model User {
   email        String    @unique
   passwordHash String
   role         String    @default("EDITOR") // ADMIN | EDITOR
+  permissions  String? // staff only: JSON of what each admin section allows (src/lib/permissions.ts); empty = standard staff set
   active       Boolean   @default(true)
   tokenVersion Int       @default(0) // bump to revoke all sessions
   lastLoginAt  DateTime?
@@ -187,4 +188,22 @@ model Ad {
   updatedAt DateTime  @updatedAt
 
   @@index([placement, active, position])
+}
+
+/// A staff member asked to delete something; an admin approves (the delete then happens) or rejects.
+model ApprovalRequest {
+  id               String    @id @default(cuid())
+  section          String // cars | ads | leads | requirements | followUps
+  targetId         String
+  label            String
+  requestedById    String
+  requestedByName  String
+  requestedByEmail String
+  status           String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  decidedByEmail   String?
+  decidedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([section, targetId])
 }

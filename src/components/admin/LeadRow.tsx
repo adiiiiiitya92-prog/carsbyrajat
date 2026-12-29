@@ -6,6 +6,7 @@ import { LEAD_STATUSES } from "@/lib/constants";
 import Link from "next/link";
 import { CalendarIcon, DocIcon, PhoneIcon, WhatsAppIcon, TrashIcon, MailIcon, ExternalIcon } from "@/components/icons";
 import { Pill } from "./ui";
+import { actionError, afterDelete, usePerms } from "./AdminUser";
 
 type Lead = {
   id: string; type: string; name: string; phone: string; email: string | null; city: string | null; message: string | null;
@@ -15,8 +16,12 @@ type Lead = {
 
 const STATUS_LABEL: Record<string, string> = { NEW: "New", CONTACTED: "Contacted", VISIT: "Visit booked", CLOSED: "Won / Closed", LOST: "Lost" };
 
-export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelete: boolean; defaultOpen?: boolean }) {
+export function LeadRow({ lead, defaultOpen }: { lead: Lead; defaultOpen?: boolean }) {
   const router = useRouter();
+  const { can, needsApproval } = usePerms();
+  const canEdit = can("leads", "edit");
+  const canDelete = can("leads", "delete");
+  const approval = needsApproval("leads");
   const [open, setOpen] = useState(!!defaultOpen);
   const [notes, setNotes] = useState(lead.notes ?? "");
   const [saved, setSaved] = useState(false);
@@ -30,11 +35,11 @@ export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelet
   const run = (fn: () => Promise<unknown>, after?: () => void) =>
     start(async () => {
       try {
-        await fn();
+        afterDelete(await fn());
         after?.();
         router.refresh();
-      } catch {
-        alert("Action failed. Please try again.");
+      } catch (e) {
+        alert(actionError(e));
       }
     });
 
@@ -70,13 +75,15 @@ export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelet
               <a href={`tel:+91${lead.phone}`} className="btn-dark !py-2"><PhoneIcon size={16} /> +91 {lead.phone}</a>
               <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-wa !py-2"><WhatsAppIcon size={16} /> WhatsApp</a>
               {lead.email && <a href={`mailto:${lead.email}`} className="btn-outline !py-2"><MailIcon size={16} /> Email</a>}
-              <Link
-                href={`/admin/follow-ups?${new URLSearchParams({ name: lead.name, phone: lead.phone, topic: subject, enquiry: lead.id })}`}
-                className="btn-outline !py-2"
-              >
-                <CalendarIcon size={16} /> Follow-up
-              </Link>
-              {lead.type !== "SELL" && (
+              {can("followUps", "create") && (
+                <Link
+                  href={`/admin/follow-ups?${new URLSearchParams({ name: lead.name, phone: lead.phone, topic: subject, enquiry: lead.id })}`}
+                  className="btn-outline !py-2"
+                >
+                  <CalendarIcon size={16} /> Follow-up
+                </Link>
+              )}
+              {lead.type !== "SELL" && can("requirements", "create") && (
                 <Link href={`/admin/requirements?${new URLSearchParams({ name: lead.name, phone: lead.phone })}`} className="btn-outline !py-2">
                   <DocIcon size={16} /> Requirement
                 </Link>
@@ -110,7 +117,7 @@ export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelet
                   <button
                     key={s}
                     type="button"
-                    disabled={pending}
+                    disabled={pending || !canEdit}
                     onClick={() => run(() => updateLead(lead.id, { status: s }))}
                     aria-pressed={lead.status === s}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition ${lead.status === s ? "bg-ink-900 text-white ring-ink-900" : "bg-white text-ink-600 ring-ink-200 hover:ring-ink-500"}`}
@@ -127,6 +134,7 @@ export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelet
                 rows={3}
                 maxLength={2000}
                 value={notes}
+                readOnly={!canEdit}
                 onChange={(e) => { setNotes(e.target.value); setSaved(false); }}
                 className="field !py-2.5 text-sm"
                 placeholder="e.g. Called, visiting Saturday 11am, wants exchange…"
@@ -137,16 +145,19 @@ export function LeadRow({ lead, canDelete, defaultOpen }: { lead: Lead; canDelet
                   {canDelete && (
                     <button
                       type="button"
-                      onClick={() => confirm("Delete this enquiry permanently?") && run(() => deleteLead(lead.id))}
+                      onClick={() => confirm(approval ? "Send a request to delete this enquiry? An admin must approve it." : "Delete this enquiry permanently?") && run(() => deleteLead(lead.id))}
                       className="btn-outline !px-3 !py-2 text-red-600 hover:!border-red-600"
-                      aria-label="Delete enquiry"
+                      aria-label={approval ? "Request delete" : "Delete enquiry"}
+                      title={approval ? "Request delete (admin approves)" : "Delete"}
                     >
                       <TrashIcon size={16} />
                     </button>
                   )}
-                  <button type="button" disabled={pending || notes === (lead.notes ?? "")} onClick={() => run(() => updateLead(lead.id, { notes }), () => setSaved(true))} className="btn-dark !py-2">
-                    Save notes
-                  </button>
+                  {canEdit && (
+                    <button type="button" disabled={pending || notes === (lead.notes ?? "")} onClick={() => run(() => updateLead(lead.id, { notes }), () => setSaved(true))} className="btn-dark !py-2">
+                      Save notes
+                    </button>
+                  )}
                 </span>
               </div>
             </div>

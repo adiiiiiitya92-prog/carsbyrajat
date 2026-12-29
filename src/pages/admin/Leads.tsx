@@ -82,7 +82,6 @@ export default function LeadsPage() {
               <LeadRow
                 key={l.id}
                 defaultOpen={sp.open === l.id}
-                canDelete={user.role === "ADMIN"}
                 lead={{
                   id: l.id, type: l.type, name: l.name, phone: l.phone, email: l.email, city: l.city, message: l.message,
                   carLabel: l.carLabel, carSlug: l.car?.slug ?? null, sellBrand: l.sellBrand, sellModel: l.sellModel, sellYear: l.sellYear,

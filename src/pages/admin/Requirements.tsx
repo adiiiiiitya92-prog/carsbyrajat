@@ -5,6 +5,7 @@ import { PageLoading } from "@/components/PageBoundary";
 import Link from "next/link";
 import { carTitle } from "@/lib/format";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
+import { usePerms } from "@/components/admin/AdminUser";
 import { RequirementForm } from "@/components/admin/RequirementForm";
 import { RequirementRow } from "@/components/admin/RequirementRow";
 import { SearchIcon } from "@/components/icons";
@@ -20,6 +21,7 @@ export default function RequirementsPage() {
   const [params] = useSearchParams();
   const sp = Object.fromEntries(params) as Record<string, string | undefined>;
   const data = useLoader("adminRequirements", sp);
+  const canCreate = usePerms().can("requirements", "create");
   if (!data) return <PageLoading />;
   const { tab, q, items, counts, stock } = data;
   const countOf = (s: string) => (s === "ALL" ? counts.reduce((a, c) => a + c._count._all, 0) : counts.find((c) => c.status === s)?._count._all ?? 0);
@@ -34,11 +36,11 @@ export default function RequirementsPage() {
       <Meta admin title="Requirements" />
       <PageHeader title="Requirements" subtitle="Cars your customers are asking for. Done automatically when a matching car is added to stock." />
 
-      <RequirementForm
+      {canCreate && <RequirementForm
         brands={[...new Set(stock.map((s) => s.brand))]}
         models={[...new Set(stock.map((s) => s.model))]}
         prefill={sp.name ? { name: sp.name.slice(0, 80), phone: (sp.phone || "").slice(0, 14) } : undefined}
-      />
+      />}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex gap-2 overflow-x-auto pb-1">

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { completeFollowUp, deleteFollowUp, rescheduleFollowUp } from "@/actions/admin";
 import { CheckIcon, ClockIcon, InboxIcon, PhoneIcon, TrashIcon, WhatsAppIcon } from "@/components/icons";
 import { QUICK, fmtDue, toLocalInput } from "./followUpTime";
+import { actionError, afterDelete, usePerms } from "./AdminUser";
 
 export type FollowUpItem = {
   id: string; name: string; phone: string; topic: string | null; notes: string | null;
@@ -25,17 +26,20 @@ export function FollowUpRow({ f }: { f: FollowUpItem }) {
   const [outcome, setOutcome] = useState("");
   const [next, setNext] = useState("");
   const [moveTo, setMoveTo] = useState("");
+  const { can, needsApproval } = usePerms();
+  const canEdit = can("followUps", "edit");
+  const approval = needsApproval("followUps");
 
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       try {
-        await fn();
+        afterDelete(await fn());
         setPanel(null);
         setOutcome("");
         setNext("");
         router.refresh();
-      } catch {
-        alert("Action failed. Please try again.");
+      } catch (e) {
+        alert(actionError(e));
       }
     });
 
@@ -68,7 +72,7 @@ export function FollowUpRow({ f }: { f: FollowUpItem }) {
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           <a href={`tel:+91${f.phone}`} className="btn-outline !px-3 !py-2" aria-label={`Call ${f.name}`}><PhoneIcon size={16} /></a>
           <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-wa !px-3 !py-2" aria-label="WhatsApp"><WhatsAppIcon size={16} /></a>
-          {f.status === "PENDING" ? (
+          {!canEdit ? null : f.status === "PENDING" ? (
             <>
               <button type="button" disabled={pending} onClick={() => setPanel(panel === "done" ? null : "done")} className="btn-dark !py-2">
                 <CheckIcon size={16} /> Done
@@ -82,15 +86,18 @@ export function FollowUpRow({ f }: { f: FollowUpItem }) {
               Reopen
             </button>
           )}
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => confirm("Delete this follow-up?") && run(() => deleteFollowUp(f.id))}
-            className="btn-outline !px-3 !py-2 text-red-600 hover:!border-red-600"
-            aria-label="Delete follow-up"
-          >
-            <TrashIcon size={16} />
-          </button>
+          {can("followUps", "delete") && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => confirm(approval ? "Send a request to delete this follow-up? An admin must approve it." : "Delete this follow-up?") && run(() => deleteFollowUp(f.id))}
+              className="btn-outline !px-3 !py-2 text-red-600 hover:!border-red-600"
+              aria-label={approval ? "Request delete" : "Delete follow-up"}
+              title={approval ? "Request delete (admin approves)" : "Delete"}
+            >
+              <TrashIcon size={16} />
+            </button>
+          )}
         </div>
       </div>
 

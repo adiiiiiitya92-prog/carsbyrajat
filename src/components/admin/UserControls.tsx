@@ -16,13 +16,13 @@ export function UserControls({ id, role, active, self }: { id: string; role: str
       }
     });
 
-  if (self) return <span className="rounded-full bg-ink-900 px-3 py-1 text-xs font-semibold text-white">{role === "ADMIN" ? "Admin" : "Editor"}</span>;
+  if (self) return <span className="rounded-full bg-ink-900 px-3 py-1 text-xs font-semibold text-white">{role === "ADMIN" ? "Admin" : "Staff"}</span>;
 
   return (
     <span className={`flex items-center gap-2 ${pending ? "opacity-50" : ""}`}>
       <label className="sr-only" htmlFor={`role-${id}`}>Role</label>
       <select id={`role-${id}`} value={role} disabled={pending} onChange={(e) => run({ role: e.target.value as "ADMIN" | "EDITOR" })} className="field !w-auto !py-1.5 !text-sm" style={{ fontSize: 14 }}>
-        <option value="EDITOR">Editor</option>
+        <option value="EDITOR">Staff</option>
         <option value="ADMIN">Admin</option>
       </select>
       <button

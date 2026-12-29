@@ -31,6 +31,7 @@ const Settings = lazy(() => import("@/pages/admin/Settings"));
 const Users = lazy(() => import("@/pages/admin/Users"));
 const Activity = lazy(() => import("@/pages/admin/Activity"));
 const Account = lazy(() => import("@/pages/admin/Account"));
+const Approvals = lazy(() => import("@/pages/admin/Approvals"));
 
 /** New page → top of the page (unless the link asked to keep the position, like Next.js scroll={false}). */
 function ScrollManager() {
@@ -90,6 +91,7 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
             <Route path="users" element={<Users />} />
             <Route path="activity" element={<Activity />} />
+            <Route path="approvals" element={<Approvals />} />
             <Route path="account" element={<Account />} />
             <Route path="*" element={<NotFound />} />
           </Route>

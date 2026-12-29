@@ -6,10 +6,12 @@ import { carTitle, formatPrice, imageUrl } from "@/lib/format";
 import { saveRotation } from "@/actions/admin";
 import { PageHeader, Panel } from "@/components/admin/ui";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { ReadOnlyNote, usePerms } from "@/components/admin/AdminUser";
 import { OrderList, type PlaceCar } from "@/components/admin/PlacementBoard";
 
 export default function PlacementPage() {
   const data = useLoader("adminPlacement");
+  const canEdit = usePerms().can("placement", "edit");
   if (!data) return <PageLoading />;
   const { cars, rot, boosted, oldCount } = data;
   const toPlace = (c: (typeof cars)[number]): PlaceCar => ({
@@ -32,6 +34,7 @@ export default function PlacementPage() {
         subtitle="Choose which cars appear first on the website, and in what order."
         action={<Link href="/" target="_blank" className="btn-outline">View website</Link>}
       />
+      {!canEdit && <ReadOnlyNote />}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Home page · Featured cars slider">

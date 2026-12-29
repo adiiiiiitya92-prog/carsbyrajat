@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { deleteCar, setCarStatus, toggleFeatured } from "@/actions/admin";
 import { CAR_STATUSES } from "@/lib/constants";
 import { EditIcon, ExternalIcon, StarIcon, TrashIcon } from "@/components/icons";
+import { actionError, afterDelete, usePerms } from "./AdminUser";
 
 const STATUS_CLS: Record<string, string> = {
   AVAILABLE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -14,19 +15,27 @@ const STATUS_CLS: Record<string, string> = {
 };
 
 export function CarRowActions({
-  id, slug, status, featured, canDelete, mode,
-}: { id: string; slug: string; status: string; featured: boolean; canDelete: boolean; mode: "status" | "menu" }) {
+  id, slug, status, featured, mode,
+}: { id: string; slug: string; status: string; featured: boolean; mode: "status" | "menu" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { can, needsApproval } = usePerms();
+  const canEdit = can("cars", "edit");
+  const canDelete = can("cars", "delete");
+  const approval = needsApproval("cars");
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
       try {
-        await fn();
+        afterDelete(await fn());
         router.refresh();
       } catch (e) {
-        alert(e instanceof Error && e.message === "FORBIDDEN" ? "Only admins can do this." : "Action failed. Please try again.");
+        alert(actionError(e));
       }
     });
+
+  if (mode === "status" && !canEdit) {
+    return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${STATUS_CLS[status]}`}>{status.charAt(0) + status.slice(1).toLowerCase()}</span>;
+  }
 
   if (mode === "status") {
     return (
@@ -50,6 +59,7 @@ export function CarRowActions({
 
   return (
     <div className={`inline-flex items-center gap-1 ${pending ? "opacity-50" : ""}`}>
+      {canEdit && (<>
       <button
         type="button"
         onClick={() => run(() => toggleFeatured(id))}
@@ -63,6 +73,7 @@ export function CarRowActions({
       <Link href={`/admin/cars/${id}`} title="Edit" aria-label="Edit car" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 hover:text-ink-900">
         <EditIcon size={18} />
       </Link>
+      </>)}
       {status !== "HIDDEN" && (
         <a href={`/cars/${slug}`} target="_blank" rel="noopener noreferrer" title="View on website" aria-label="View on website" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 hover:text-ink-900">
           <ExternalIcon size={18} />
@@ -71,10 +82,13 @@ export function CarRowActions({
       {canDelete && (
         <button
           type="button"
-          title="Delete"
-          aria-label="Delete car"
+          title={approval ? "Request delete (admin approves)" : "Delete"}
+          aria-label={approval ? "Request delete" : "Delete car"}
           onClick={() => {
-            if (confirm("Delete this car and all its photos permanently? Tip: mark it as Sold or Hidden instead to keep the record.")) run(() => deleteCar(id));
+            const q = approval
+              ? "Send a request to delete this car? It will be deleted only when an admin approves."
+              : "Delete this car and all its photos permanently? Tip: mark it as Sold or Hidden instead to keep the record.";
+            if (confirm(q)) run(() => deleteCar(id));
           }}
           className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-400 hover:bg-red-50 hover:text-red-600"
         >

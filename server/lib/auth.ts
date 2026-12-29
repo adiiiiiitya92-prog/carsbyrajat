@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { ctx, readCookie } from "../ctx";
 import { db } from "./db";
+import { can, resolvePermissions, type PermAction, type Permissions, type Section } from "@/lib/permissions";
 
 export const SESSION_COOKIE = "cbr_session";
 const MAX_AGE = 60 * 60 * 12;
@@ -16,7 +17,7 @@ function secret() {
 }
 
 export type Role = "ADMIN" | "EDITOR";
-export type SessionUser = { id: string; name: string; email: string; role: Role };
+export type SessionUser = { id: string; name: string; email: string; role: Role; perms: Permissions };
 
 /** Secure over HTTPS (production). The website and the API share one parent domain, so SameSite=Lax is enough. */
 const cookieOpts = () => ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" });
@@ -44,7 +45,7 @@ async function readSession(): Promise<SessionUser | null> {
     const prisma = await db();
     const u = await prisma.user.findUnique({ where: { id: payload.sub } });
     if (!u || !u.active || u.tokenVersion !== payload.v) return null;
-    return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
+    return { id: u.id, name: u.name, email: u.email, role: u.role as Role, perms: resolvePermissions(u.role, u.permissions) };
   } catch {
     return null;
   }
@@ -78,7 +79,21 @@ export async function assertUser(role?: Role) {
   return u;
 }
 
-export async function audit(user: SessionUser | null, action: string, target?: string) {
+/** For page loaders: the section must allow this action (admins always pass). */
+export async function requireCan(section: Section, action: PermAction = "view") {
+  const u = await requireUser();
+  if (!can(u.perms, section, action)) throw new AuthError("FORBIDDEN");
+  return u;
+}
+
+/** For actions: the section must allow this action (admins always pass). */
+export async function assertCan(section: Section, action: PermAction) {
+  const u = await assertUser();
+  if (!can(u.perms, section, action)) throw new Error("FORBIDDEN");
+  return u;
+}
+
+export async function audit(user: Pick<SessionUser, "id" | "email"> | null, action: string, target?: string) {
   try {
     const prisma = await db();
     await prisma.auditLog.create({ data: { userId: user?.id, userEmail: user?.email, action, target } });

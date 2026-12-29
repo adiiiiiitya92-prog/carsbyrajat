@@ -4,9 +4,11 @@ import { PageLoading } from "@/components/PageBoundary";
 import { timeAgo } from "@/lib/format";
 import { clearErrors } from "@/actions/admin";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
+import { usePerms } from "@/components/admin/AdminUser";
 
 export default function ActivityPage() {
   const data = useLoader("adminActivity");
+  const { isAdmin } = usePerms();
   if (!data) return <PageLoading />;
   const { errors, logs, errorCount } = data;
 
@@ -18,7 +20,7 @@ export default function ActivityPage() {
         <Panel
           title={`Website errors (${errorCount})`}
           action={
-            errorCount > 0 ? (
+            errorCount > 0 && isAdmin ? (
               <form action={clearErrors}>
                 <button type="submit" className="text-sm font-semibold text-red-600 hover:underline">Clear all</button>
               </form>
