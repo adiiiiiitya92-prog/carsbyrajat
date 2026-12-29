@@ -1,9 +1,11 @@
 
 import { apiUrl } from "@/lib/api";
+import { isReloadingForNewBuild, isStaleBuildError } from "@/lib/staleBuild";
 
 let sent = 0;
 /** Sends client-side errors to our own monitoring endpoint (viewable in Admin → Errors). */
 export function reportError(error: unknown) {
+  if (isReloadingForNewBuild() || isStaleBuildError(error)) return; // an old build after a deploy, handled by reloading
   if (sent++ > 5) return; // avoid floods from loops
   const e = error instanceof Error ? error : new Error(String(error));
   try {

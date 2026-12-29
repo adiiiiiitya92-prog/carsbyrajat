@@ -3,15 +3,21 @@ import { useLocation } from "react-router";
 import { NotFoundError } from "@/lib/loader";
 import NotFound from "@/pages/NotFound";
 import ErrorPage from "@/pages/ErrorPage";
+import { isStaleBuildError, reloadForNewBuild } from "@/lib/staleBuild";
 
-class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
+class Boundary extends Component<{ children: ReactNode }, { error: Error | null; reloading: boolean }> {
+  state = { error: null as Error | null, reloading: false };
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
+  componentDidCatch(error: Error) {
+    // Old build still open after a deploy: load the new one instead of showing an error.
+    if (isStaleBuildError(error) && reloadForNewBuild()) this.setState({ reloading: true });
+  }
   render() {
-    const { error } = this.state;
+    const { error, reloading } = this.state;
     if (!error) return this.props.children;
+    if (reloading) return <PageLoading />;
     if (error instanceof NotFoundError) return <NotFound />;
     return <ErrorPage error={error} reset={() => this.setState({ error: null })} />;
   }

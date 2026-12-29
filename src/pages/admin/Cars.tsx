@@ -20,6 +20,7 @@ export default function AdminCars() {
   const carHref = (c: { id: string; slug: string }) => (can("cars", "edit") ? `/admin/cars/${c.id}` : `/cars/${c.slug}`);
   if (!data) return <PageLoading />;
   const { user, q, status, page, PER, cars, total, counts } = data;
+  const created = params.get("created");
   const countOf = (s?: string) => (s ? counts.find((c) => c.status === s)?._count._all ?? 0 : counts.reduce((a, c) => a + c._count._all, 0));
   const pages = Math.max(1, Math.ceil(total / PER));
   const href = (patch: Record<string, string | undefined>) => {
@@ -44,6 +45,10 @@ export default function AdminCars() {
           ) : undefined
         }
       />
+
+      {created && (
+        <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Car published! It is now live on the website.</p>
+      )}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex gap-2 overflow-x-auto pb-1">

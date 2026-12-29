@@ -8,6 +8,7 @@ import { AlertIcon, ArrowLeft, ArrowRight, CheckIcon, CloseIcon, PlusIcon, StarI
 import { formatPrice, imageUrl } from "@/lib/format";
 import { preparePhoto } from "@/lib/preparePhoto";
 import { uploadPhotos } from "@/lib/uploadPhotos";
+import { usePerms } from "./AdminUser";
 
 type ExistingImg = { id: string; file: string };
 type NewImg = { key: string; file: File; preview: string; photo: Blob | null };
@@ -49,10 +50,12 @@ export function CarForm({ initial }: { initial?: CarFormValues }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const err = state?.fieldErrors || {};
   const isEdit = !!initial?.id;
+  // Staff who may add cars but not edit them cannot open the edit page, so they go back to the list.
+  const canEdit = usePerms().can("cars", "edit");
 
   useEffect(() => {
     if (state?.ok && state.id) {
-      if (!isEdit) router.replace(`/admin/cars/${state.id}?created=1`);
+      if (!isEdit) router.replace(canEdit ? `/admin/cars/${state.id}?created=1` : "/admin/cars?created=1");
       else {
         // new uploads are now saved images → reload server data
         items.forEach((i) => i.kind === "new" && URL.revokeObjectURL(i.img.preview));
