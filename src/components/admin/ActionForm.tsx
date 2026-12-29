@@ -1,4 +1,5 @@
 
+import { asError, formAction } from "@/lib/action";
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import type { ActionResult } from "@/actions/admin";
 import { AlertIcon, CheckIcon } from "@/components/icons";
@@ -17,7 +18,7 @@ export function ActionForm({
   resetOnSuccess?: boolean;
   className?: string;
 }) {
-  const [state, run, pending] = useActionState(action, null);
+  const [state, run, pending] = useActionState(formAction(action, asError), null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state?.ok && resetOnSuccess) ref.current?.reset();

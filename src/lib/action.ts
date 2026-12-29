@@ -36,3 +36,20 @@ export function action<F extends (...args: any[]) => Promise<any>>(name: string)
     return out.value;
   }) as F;
 }
+
+/**
+ * For useActionState forms: a failed request (server error, no internet, expired session) shows as the form's
+ * error message instead of throwing, which would replace the whole page with "Something went wrong".
+ */
+export function formAction<S, A extends unknown[]>(fn: (prev: S, ...args: A) => Promise<S>, toState: (message: string) => S) {
+  return async (prev: S, ...args: A): Promise<S> => {
+    try {
+      return await fn(prev, ...args);
+    } catch (e) {
+      return toState(e instanceof Error && e.message ? e.message : "Could not save. Please try again.");
+    }
+  };
+}
+
+/** Error state for forms that use ActionResult. */
+export const asError = (message: string) => ({ error: message });

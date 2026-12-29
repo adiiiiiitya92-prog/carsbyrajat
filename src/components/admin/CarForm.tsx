@@ -9,6 +9,7 @@ import { formatPrice, imageUrl } from "@/lib/format";
 import { preparePhoto } from "@/lib/preparePhoto";
 import { uploadPhotos } from "@/lib/uploadPhotos";
 import { usePerms } from "./AdminUser";
+import { asError, formAction } from "@/lib/action";
 
 type ExistingImg = { id: string; file: string };
 type NewImg = { key: string; file: File; preview: string; photo: Blob | null };
@@ -38,7 +39,7 @@ function F({ name, label, required, children, hint, error }: { name: string; lab
 
 export function CarForm({ initial }: { initial?: CarFormValues }) {
   const router = useRouter();
-  const [state, action, pending] = useActionState<ActionResult, FormData>(saveCar, null);
+  const [state, action, pending] = useActionState<ActionResult, FormData>(formAction(saveCar, asError), null);
   const [items, setItems] = useState<Item[]>(() => (initial?.images ?? []).map((img) => ({ kind: "old", img })));
   const [removed, setRemoved] = useState<string[]>([]);
   const [preparing, setPreparing] = useState(false);

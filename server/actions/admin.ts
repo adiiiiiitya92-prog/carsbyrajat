@@ -191,13 +191,16 @@ export async function saveCar(_prev: ActionResult, form: FormData): Promise<Acti
     return { error: "Could not save the car. Please try again." };
   }
 
-  // Delete removed photos from Cloudinary after the database commit
-  const removed = existing?.images.filter((i) => remove.has(i.id)) ?? [];
-  await Promise.all(removed.map((i) => deleteImageFiles(i.file)));
-
+  // The car is saved now: the steps below must not turn that into an error for the person.
   revalidateTag("cars");
   await audit(user, id ? "car.update" : "car.create", `${carTitle(d)} (${carId})`);
-  const matched = carId ? await matchRequirementsForCar(carId) : 0;
+  // Delete removed photos from Cloudinary after the database commit
+  const removed = existing?.images.filter((i) => remove.has(i.id)) ?? [];
+  await Promise.all(removed.map((i) => deleteImageFiles(i.file))).catch((err) => console.error("photo cleanup", err));
+  const matched = await matchRequirementsForCar(carId).catch((err) => {
+    console.error("requirement match", err);
+    return 0;
+  });
   const note = matched ? ` ${matched} customer requirement${matched > 1 ? "s" : ""} matched and marked done.` : "";
   return { ok: true, id: carId, message: (id ? "Car updated — changes are live." : "Car added — it is now live on the website.") + note };
 }

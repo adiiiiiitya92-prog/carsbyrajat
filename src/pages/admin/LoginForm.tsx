@@ -1,8 +1,9 @@
+import { asError, formAction } from "@/lib/action";
 import { startTransition, useActionState } from "react";
 import { login } from "@/actions/admin";
 
 export function LoginForm() {
-  const [state, action, pending] = useActionState(login, null);
+  const [state, action, pending] = useActionState(formAction(login, asError), null);
   return (
     <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} className="space-y-4">
       <div>

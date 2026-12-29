@@ -1,4 +1,5 @@
 
+import { asError, formAction } from "@/lib/action";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createRequirement, type ActionResult } from "@/actions/admin";
@@ -8,7 +9,7 @@ import { CloseIcon, PlusIcon } from "@/components/icons";
 export function RequirementForm({ brands, models, prefill }: { brands: string[]; models: string[]; prefill?: { name?: string; phone?: string } }) {
   const router = useRouter();
   const [open, setOpen] = useState(!!prefill?.name);
-  const [state, action, pending] = useActionState<ActionResult, FormData>(createRequirement, null);
+  const [state, action, pending] = useActionState<ActionResult, FormData>(formAction(createRequirement, asError), null);
   const formRef = useRef<HTMLFormElement>(null);
   const err = (k: string) => state?.fieldErrors?.[k];
 

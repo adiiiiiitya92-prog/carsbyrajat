@@ -1,4 +1,5 @@
 
+import { asError, formAction } from "@/lib/action";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getUploadTickets, saveAd, type ActionResult } from "@/actions/admin";
@@ -26,7 +27,7 @@ type CarOpt = { id: string; label: string; thumb: string | null };
 
 export function AdForm({ initial, cars }: { initial?: AdInitial; cars: CarOpt[] }) {
   const router = useRouter();
-  const [state, run, pending] = useActionState<ActionResult, FormData>(saveAd, null);
+  const [state, run, pending] = useActionState<ActionResult, FormData>(formAction(saveAd, asError), null);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [subtitle, setSubtitle] = useState(initial?.subtitle ?? "");
   const [cta, setCta] = useState(initial?.cta ?? "");

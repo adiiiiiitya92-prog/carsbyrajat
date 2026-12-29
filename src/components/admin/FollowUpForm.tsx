@@ -1,4 +1,5 @@
 
+import { asError, formAction } from "@/lib/action";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { createFollowUp, type ActionResult } from "@/actions/admin";
@@ -11,7 +12,7 @@ export function FollowUpForm({ prefill }: { prefill?: Prefill }) {
   const router = useRouter();
   const [open, setOpen] = useState(!!prefill?.name);
   const [when, setWhen] = useState("");
-  const [state, action, pending] = useActionState<ActionResult, FormData>(createFollowUp, null);
+  const [state, action, pending] = useActionState<ActionResult, FormData>(formAction(createFollowUp, asError), null);
   const err = (k: string) => state?.fieldErrors?.[k];
 
   // Set after mount: the default time depends on the browser clock.

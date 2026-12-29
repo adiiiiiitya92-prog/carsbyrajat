@@ -1,4 +1,5 @@
 
+import { formAction } from "@/lib/action";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { submitEnquiry, type EnquiryState } from "@/actions/enquiry";
@@ -26,7 +27,10 @@ export function EnquiryForm({
   /** One-row name + mobile, for tight spaces like the car page. */
   dense?: boolean;
 }) {
-  const [state, action, pending] = useActionState<EnquiryState | null, FormData>(submitEnquiry, null);
+  const [state, action, pending] = useActionState<EnquiryState | null, FormData>(
+    formAction<EnquiryState | null, [FormData]>(submitEnquiry, () => ({ ok: false, message: "Could not send. Please call or WhatsApp us directly." })),
+    null
+  );
   const [startedAt, setStartedAt] = useState(0);
   const pathname = usePathname();
   const formRef = useRef<HTMLFormElement>(null);
