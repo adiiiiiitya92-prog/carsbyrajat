@@ -6,6 +6,7 @@ import { db } from "../lib/db";
 import { assertCan, assertUser, audit, authConfigured, createSession, destroySession, getSessionUser, type SessionUser } from "../lib/auth";
 import { PRESETS, can, isScoped, ownOnly, sanitizePermissions, sectionLabel } from "@/lib/permissions";
 import { assertInScope } from "../lib/scope";
+import { mobile10 } from "@/lib/phone";
 import { rateLimit } from "../lib/rate-limit";
 import { clientIp, hashIp } from "../lib/request";
 import { carSchema, firstError, passwordSchema, settingsSchema } from "@/lib/validation";
@@ -380,10 +381,7 @@ export async function clearErrors() {
 
 /* ───────────── REQUIREMENTS ───────────── */
 
-const phone10 = (v: unknown) => {
-  const d = String(v ?? "").replace(/\D/g, "").slice(-10);
-  return d.length === 10 ? d : null;
-};
+const phone10 = mobile10;
 const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 const optInt = (min: number, max: number) =>
   z.string().trim().optional().transform((v, ctx) => {

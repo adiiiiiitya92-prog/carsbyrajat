@@ -1,7 +1,8 @@
 
 import { asError, formAction } from "@/lib/action";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { MobileInput } from "./MobileInput";
 import { createRequirement, type ActionResult } from "@/actions/admin";
 import { BRANDS, FUELS, TRANSMISSIONS } from "@/lib/constants";
 import { CloseIcon, PlusIcon } from "@/components/icons";
@@ -42,7 +43,14 @@ export function RequirementForm({ brands, models, prefill }: { brands: string[];
   );
 
   return (
-    <form ref={formRef} action={action} className="mb-6 rounded-2xl border border-ink-100 bg-white p-5 shadow-card sm:p-6">
+    <form
+      ref={formRef}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => action(fd));
+      }}
+      className="mb-6 rounded-2xl border border-ink-100 bg-white p-5 shadow-card sm:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-lg font-bold text-ink-900">New car requirement</h2>
         <button type="button" onClick={() => setOpen(false)} aria-label="Close form" className="rounded-full p-1.5 text-ink-400 hover:bg-ink-50 hover:text-ink-900">
@@ -55,7 +63,7 @@ export function RequirementForm({ brands, models, prefill }: { brands: string[];
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {field("customerName", "Customer name *", { required: true, maxLength: 80, defaultValue: prefill?.name, placeholder: "e.g. Amit Sharma" })}
-        {field("phone", "Mobile number", { inputMode: "tel", maxLength: 14, defaultValue: prefill?.phone, placeholder: "10-digit number" })}
+        <MobileInput key={state?.ok ? `ok${state.id}` : "phone"} id="rq-phone" name="phone" label="Mobile number" defaultValue={prefill?.phone} error={err("phone")} />
         {field("brand", "Brand *", { required: true, list: "rq-brands", maxLength: 40, placeholder: "e.g. Hyundai" })}
         {field("model", "Model *", { required: true, list: "rq-models", maxLength: 60, placeholder: "e.g. Creta" })}
         {field("variant", "Variant (optional)", { maxLength: 60, placeholder: "e.g. SX(O)" })}

@@ -1,7 +1,8 @@
 
 import { asError, formAction } from "@/lib/action";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
+import { MobileInput } from "./MobileInput";
 import { createFollowUp, type ActionResult } from "@/actions/admin";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 import { QUICK, at, toLocalInput } from "./followUpTime";
@@ -40,7 +41,14 @@ export function FollowUpForm({ prefill }: { prefill?: Prefill }) {
   const iso = when ? new Date(when).toISOString() : "";
 
   return (
-    <form action={action} className="mb-6 rounded-2xl border border-ink-100 bg-white p-5 shadow-card sm:p-6">
+    // Submitted by hand so the typed values stay when the server sends back an error.
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => action(fd));
+      }}
+      className="mb-6 rounded-2xl border border-ink-100 bg-white p-5 shadow-card sm:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-lg font-bold text-ink-900">Schedule a follow-up</h2>
         <button type="button" onClick={() => setOpen(false)} aria-label="Close form" className="rounded-full p-1.5 text-ink-400 hover:bg-ink-50 hover:text-ink-900">
@@ -58,11 +66,7 @@ export function FollowUpForm({ prefill }: { prefill?: Prefill }) {
           <input id="fu-name" name="name" required maxLength={80} defaultValue={prefill?.name} className="field !py-2.5" aria-invalid={!!err("name")} />
           {err("name") && <p className="field-error">{err("name")}</p>}
         </div>
-        <div>
-          <label htmlFor="fu-phone" className="field-label">Mobile number *</label>
-          <input id="fu-phone" name="phone" required inputMode="tel" maxLength={14} defaultValue={prefill?.phone} placeholder="10-digit number" className="field !py-2.5" aria-invalid={!!err("phone")} />
-          {err("phone") && <p className="field-error">{err("phone")}</p>}
-        </div>
+        <MobileInput id="fu-phone" name="phone" label="Mobile number *" required defaultValue={prefill?.phone} error={err("phone")} />
         <div>
           <label htmlFor="fu-topic" className="field-label">About</label>
           <input id="fu-topic" name="topic" maxLength={120} defaultValue={prefill?.topic} placeholder="e.g. Test drive for Creta" className="field !py-2.5" />
