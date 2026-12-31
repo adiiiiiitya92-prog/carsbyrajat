@@ -10,11 +10,11 @@ function securityHeaders(apiUrl: string, siteUrl: string): Plugin {
   const api = apiUrl ? new URL(apiUrl).origin : "";
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https://res.cloudinary.com https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self' https://fonts.gstatic.com",
-    `connect-src 'self' ${api} https://api.cloudinary.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`.replace(/ +/g, " "),
+    `connect-src 'self' ${api} https://api.cloudinary.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com https://*.cloudflareinsights.com`.replace(/ +/g, " "),
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
