@@ -1,6 +1,9 @@
 /** Public address of the website (VITE_SITE_URL at build time; the browser's own address otherwise). */
 export const SITE_URL = ((import.meta.env?.VITE_SITE_URL as string | undefined) || (typeof location !== "undefined" ? location.origin : "")).replace(/\/$/, "");
 export const SITE_NAME = "Cars By Rajat";
+/** PDF brochure sharing (car page button, long-press select on cards). Off for now; the code stays. */
+export const PDF_SHARE_ENABLED = false;
+
 export const SITE_TAGLINE = "Trusted Pre-Owned Cars in Nagpur";
 
 export type SiteSettings = {

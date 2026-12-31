@@ -4,7 +4,10 @@ import { db } from "./db";
 import { can, resolvePermissions, type PermAction, type Permissions, type Section } from "@/lib/permissions";
 
 export const SESSION_COOKIE = "cbr_session";
-const MAX_AGE = 60 * 60 * 12;
+/* Staff stay signed in: 90 days, renewed (at most once a day) every time the panel is used.
+   Logout, a password change or switching the account off still ends the session at once (tokenVersion). */
+const MAX_AGE = 60 * 60 * 24 * 90;
+const RENEW_AFTER = 60 * 60 * 24;
 
 export function authConfigured() {
   const s = process.env.AUTH_SECRET;
@@ -45,6 +48,7 @@ async function readSession(): Promise<SessionUser | null> {
     const prisma = await db();
     const u = await prisma.user.findUnique({ where: { id: payload.sub } });
     if (!u || !u.active || u.tokenVersion !== payload.v) return null;
+    if (payload.iat && Date.now() / 1000 - payload.iat > RENEW_AFTER) await createSession(u).catch(() => {});
     return { id: u.id, name: u.name, email: u.email, role: u.role as Role, perms: resolvePermissions(u.role, u.permissions) };
   } catch {
     return null;

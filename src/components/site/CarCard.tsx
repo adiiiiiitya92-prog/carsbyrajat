@@ -1,4 +1,5 @@
 
+import { PDF_SHARE_ENABLED } from "@/lib/site";
 import { useState, useRef, useEffect, useCallback, MouseEvent, TouchEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -47,8 +48,10 @@ export function CarCard({
   const [isFavorite, setIsFavorite] = useState(false);
   const [modalMode, setModalMode] = useState<"quote" | null>(null);
 
-  const { isSelected, toggleCar, selectionMode } = usePdfSelection();
-  const selectedForPdf = isSelected(car.slug);
+  const pdf = usePdfSelection();
+  const selectionMode = PDF_SHARE_ENABLED && pdf.selectionMode;
+  const selectedForPdf = PDF_SHARE_ENABLED && pdf.isSelected(car.slug);
+  const toggleCar = pdf.toggleCar;
 
   // Long-press to enter selection mode
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,6 +59,7 @@ export function CarCard({
   const pressStart = useRef<{ x: number; y: number } | null>(null);
 
   const startLongPress = useCallback((e: PointerEvent) => {
+    if (!PDF_SHARE_ENABLED) return;
     pressStart.current = { x: e.clientX, y: e.clientY };
     longPressTriggered.current = false;
     longPressTimer.current = setTimeout(() => {
@@ -238,7 +242,7 @@ export function CarCard({
           </Link>
 
           {/* Select-for-PDF checkbox: 44px hit area around a 24px box */}
-          <button
+          {PDF_SHARE_ENABLED && <button
             type="button"
             role="checkbox"
             aria-checked={selectedForPdf}
@@ -258,7 +262,7 @@ export function CarCard({
             >
               <CheckIcon size={14} />
             </span>
-          </button>
+          </button>}
 
           {(sold || booked) && (
             <span

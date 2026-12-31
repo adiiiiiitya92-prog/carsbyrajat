@@ -25,8 +25,9 @@ const STATUS_STYLES: Record<string, string> = {
   BUY: "bg-ink-900 text-white ring-ink-900",
   SELL: "bg-brand-200 text-ink-900 ring-brand-300",
   CONTACT: "bg-ink-100 text-ink-700 ring-ink-200",
+  SHARE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
-const LABELS: Record<string, string> = { VISIT: "Visit booked", CLOSED: "Won / Closed", BUY: "Buy", SELL: "Sell", CONTACT: "Contact" };
+const LABELS: Record<string, string> = { VISIT: "Visit booked", CLOSED: "Won / Closed", BUY: "Buy", SELL: "Sell", CONTACT: "Contact", SHARE: "Shared on WhatsApp" };
 
 export function Pill({ value }: { value: string }) {
   return (

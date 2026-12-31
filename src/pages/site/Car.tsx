@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useParams } from "react-router";
 import { carTitle, emi, formatKm, formatPrice, imageUrl, ownerLabel } from "@/lib/format";
-import { telHref, waHref, SITE_URL } from "@/lib/site";
+import { telHref, waHref, SITE_URL, PDF_SHARE_ENABLED } from "@/lib/site";
 import { adClickHref } from "@/lib/api";
 import { useLoader } from "@/lib/loader";
 import { Meta, JsonLd } from "@/components/Meta";
@@ -13,6 +13,7 @@ import { ViewBeacon } from "@/components/site/ViewBeacon";
 import { EmiCalculator } from "@/components/site/EmiCalculator";
 import { AdSlide } from "@/components/site/Ads";
 import { ShareCarPdfButton } from "@/components/site/ShareCarPdfButton";
+import { ShareCarWhatsApp } from "@/components/site/ShareCarWhatsApp";
 import {
   CalendarIcon, CheckIcon, FuelIcon, GaugeIcon, GearIcon, PhoneIcon, ShieldIcon, UserIcon, WhatsAppIcon, CarIcon, DocIcon, PinIcon,
 } from "@/components/icons";
@@ -167,7 +168,11 @@ export default function CarPage() {
               <div className="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2">
                 <a href={telHref(s.phone)} className="btn-dark min-w-0 !gap-1.5 !px-2.5 !py-2.5 max-[359px]:text-sm"><PhoneIcon size={17} className="shrink-0" /> Call</a>
                 <a href={waHref(s.whatsapp, waText)} target="_blank" rel="noopener noreferrer" className="btn-wa min-w-0 !gap-1.5 !px-2.5 !py-2.5 max-[359px]:text-sm"><WhatsAppIcon size={17} className="shrink-0" /> WhatsApp</a>
-                <ShareCarPdfButton car={pdfCar} dealer={pdfDealer} variant="icon" />
+                {PDF_SHARE_ENABLED ? (
+                  <ShareCarPdfButton car={pdfCar} dealer={pdfDealer} variant="icon" />
+                ) : (
+                  <ShareCarWhatsApp carId={car.id} title={title} price={formatPrice(car.price)} url={pageUrl} />
+                )}
               </div>
 
               <div id="enquire" className="mt-4 scroll-mt-24 border-t border-ink-100 pt-4">

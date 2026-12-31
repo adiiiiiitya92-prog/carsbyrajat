@@ -3,6 +3,7 @@ import { rateLimit } from "../lib/rate-limit";
 import { clientIp, hashIp } from "../lib/request";
 import { enquirySchema, firstError } from "@/lib/validation";
 import { carTitle } from "@/lib/format";
+import { mobile10 } from "@/lib/phone";
 
 export type EnquiryState = {
   ok: boolean;
@@ -80,5 +81,38 @@ export async function submitEnquiry(_prev: EnquiryState | null, form: FormData):
   } catch (err) {
     console.error("enquiry failed", err);
     return { ok: false, message: "Something went wrong on our side. Please call or WhatsApp us directly." };
+  }
+}
+
+/** A visitor shares a car on WhatsApp: their mobile number is saved as a "Shared on WhatsApp" lead. */
+export async function recordCarShare(input: { phone?: unknown; carId?: unknown; source?: unknown }): Promise<{ ok: boolean; message?: string }> {
+  const phone = mobile10(input?.phone);
+  if (!phone) return { ok: false, message: "Enter your 10-digit mobile number" };
+  const carIdIn = typeof input?.carId === "string" ? input.carId.slice(0, 40) : "";
+  const source = typeof input?.source === "string" ? input.source.slice(0, 200) : undefined;
+
+  const ipHash = await hashIp(clientIp());
+  const rl = await rateLimit(`share:${ipHash}`, 20, 10 * 60 * 1000);
+  if (!rl.ok) return { ok: true }; // never block the share itself
+
+  try {
+    const prisma = await db();
+    const car = carIdIn
+      ? await prisma.car.findUnique({ where: { id: carIdIn }, select: { id: true, year: true, brand: true, model: true, variant: true } })
+      : null;
+    // One lead per number + car per day, however many times it is shared.
+    const dup = await prisma.enquiry.findFirst({
+      where: { phone, type: "SHARE", carId: car?.id ?? null, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      select: { id: true },
+    });
+    if (!dup) {
+      await prisma.enquiry.create({
+        data: { type: "SHARE", name: "Shared on WhatsApp", phone, carId: car?.id, carLabel: car ? carTitle(car) : undefined, message: "Shared this car on WhatsApp", source, ipHash },
+      });
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error("share record failed", err);
+    return { ok: false, message: "Could not save" };
   }
 }

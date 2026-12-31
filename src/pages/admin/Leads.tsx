@@ -98,7 +98,7 @@ export default function LeadsPage() {
           <div className="flex gap-2">
             {[undefined, ...LEAD_TYPES].map((t) => (
               <Link key={t ?? "all"} href={href({ type: t, page: undefined })} className={`rounded-lg px-3 py-2 text-xs font-semibold ${type === t ? "bg-brand-200 text-ink-900" : "bg-white text-ink-600 ring-1 ring-ink-200"}`}>
-                {t ? (t === "BUY" ? "Buying" : t === "SELL" ? "Selling" : "Messages") : "All types"}
+                {t ? (t === "BUY" ? "Buying" : t === "SELL" ? "Selling" : t === "SHARE" ? "Shared" : "Messages") : "All types"}
               </Link>
             ))}
           </div>

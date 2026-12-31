@@ -1,4 +1,5 @@
 
+import { PDF_SHARE_ENABLED } from "@/lib/site";
 import { apiUrl } from "@/lib/api";
 import {
   createContext,
@@ -311,7 +312,7 @@ export function PdfSelectionProvider({
       .join("\n")}\n\nView all cars: ${dealer.pageUrl}`
   )}`;
 
-  const n = selectedCars.length;
+  const n = PDF_SHARE_ENABLED ? selectedCars.length : 0;
 
   return (
     <PdfSelectionContext.Provider
